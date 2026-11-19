@@ -174,6 +174,8 @@ def test_room_flag_replaces_the_configs_world(tmp_path):
     assert build_config(data, tmp_path, cli._overrides(args)).stub.objects == {
         "dog": {"x": -2.5, "y": 0.3, "height_m": 0.5}
     }
+    empty = cli._overrides(cli._parser().parse_args(["--room", "", "catalog"]))
+    assert build_config(data, tmp_path, empty).stub.objects == {"chair": {"x": 1.0, "y": 0.0}}
 
 
 def test_every_shipped_room_parses():

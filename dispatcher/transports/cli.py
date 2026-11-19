@@ -106,7 +106,7 @@ def _overrides(args: argparse.Namespace) -> dict[str, Any]:
         out["loop.planning_horizon"] = args.horizon
     if args.fault:
         out["stub.faults"] = [_parse_fault(f) for f in args.fault]
-    if args.room is not None:
+    if args.room:  # an empty name is no override (docs/configuration.md)
         out["stub.room"] = args.room
         out["stub.objects"] = {}  # the flag replaces the config's world (docs/configuration.md)
     return out

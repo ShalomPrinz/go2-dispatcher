@@ -90,7 +90,7 @@ There is no `temperature` key (adding one is an unknown-key error), and `tool_ch
 | `time_scale` | float | `0.1` | > 0 | Multiplies every simulated duration (motion loops, settle waits, detection delay). |
 | `initial_posture` | `"standing"` \| `"sitting"` | `"standing"` | | Posture written to the state file, with the pose reset to the origin, at startup by `run`, `batch`, `go2 bot` and `--reset-stub`. |
 | `state_file` | path | `"logs/.stub_state.json"` | | JSON file that holds the stub posture and odometry pose. Shared by all skill processes. |
-| `room` | str | `""` | the name of a file in `dispatcher/stub_rooms/`; exclusive with a non-empty `objects`; must be empty when `backend = "real"` | A tracked, named stub world ([below](#stub-rooms)). Its `objects` become `stub.objects`. |
+| `room` | str | `""` (no room) | empty, or the name of a file in `dispatcher/stub_rooms/`; exclusive with a non-empty `objects`; must be empty when `backend = "real"` | A tracked, named stub world ([below](#stub-rooms)). Its `objects` become `stub.objects`. |
 | `objects` | table str → `{x, y, height_m?}` | `{}` | keys are COCO class names; `x`, `y` finite numbers; optional `height_m` > 0, required for classes without a default height; no other keys | Objects in the stub world, in metres in the world (odometry) frame: the robot starts at (0, 0) facing +x, +y is left. The stub camera projects them from the current pose. Passed to skill processes as `GO2_STUB_OBJECTS`; see [service.md](../services/robot/docs/service.md#stub-backend) for the default heights and [vision.md](../services/vision/docs/vision.md#stub-camera) for the projection. |
 | `faults` | list of `{step, kind}` | `[]` | `step` int ≥ 1, unique; `kind` one of the [fault kinds](../services/robot/docs/service.md#fault-injection) (`contract.faults.FaultKind`, [contract.md](../contract/docs/contract.md#the-package)); must be empty when `backend = "real"` | Faults injected by dispatched step number (counted across the task). See [service.md](../services/robot/docs/service.md#fault-injection). |
 
@@ -171,7 +171,7 @@ Other startup errors also exit with code 2 (registry error, missing API key or b
 | `--backend stub\|real` | `robot.backend` |
 | `--horizon N` | `loop.planning_horizon` |
 | `--fault STEP:KIND` (repeatable) | replaces `stub.faults` |
-| `--room NAME` | `stub.room`, and sets `stub.objects` to `{}` (replaces the config's world) |
+| `--room NAME` | `stub.room`, and sets `stub.objects` to `{}` (replaces the config's world); an empty `NAME` is no override |
 
 A malformed `--fault` value is a config error, and so is `--fault` together with the real backend; `--room` follows the `stub.room` rules. `go2 bot` takes only `--config`.
 

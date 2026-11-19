@@ -21,7 +21,7 @@ Global options go **before** the command (argparse), for example `go2 --backend 
 | `--backend {stub,real}` | Overrides `robot.backend`. |
 | `--horizon HORIZON` | Overrides `loop.planning_horizon` (an integer). |
 | `--fault STEP:KIND` | Injects a stub fault at dispatched step `STEP`. Repeatable. Replaces `stub.faults` ([service.md](../services/robot/docs/service.md#fault-injection)). |
-| `--room NAME` | Uses the stub room `NAME`: overrides `stub.room` and replaces `stub.objects` ([configuration.md](configuration.md#stub-rooms)). A config error under the real backend. |
+| `--room NAME` | Uses the stub room `NAME`: overrides `stub.room` and replaces `stub.objects` ([configuration.md](configuration.md#stub-rooms)); `--room ""` keeps the config's world. A non-empty `NAME` is a config error under the real backend. |
 | `--reset-stub` | Resets the stub state file to `stub.initial_posture` and exits. |
 
 | Command | Takes the lock | Resets the stub | Needs the API key | What it does |
