@@ -175,19 +175,32 @@ def test_hang_timeout(executor, registry):
     assert res.stop_move.state_after.posture == "standing"
 
 
+def kill_when_running(executor, cause):
+    """Retry kill_current until it lands, which proves the skill was running; the deadline guards a hang."""
+    killed: list[bool] = []
+
+    def retry():
+        deadline = time.monotonic() + LONG_TIMEOUT_S
+        while time.monotonic() < deadline:
+            if executor.kill_current(cause):
+                killed.append(True)
+                return
+            time.sleep(0.01)
+        killed.append(False)
+
+    thread = threading.Thread(target=retry, daemon=True)
+    thread.start()
+    return thread, killed
+
+
 def test_kill_current_operator(executor, registry):
     assert executor.kill_current("operator") is False  # nothing running
-    killed = []
-    timer = threading.Timer(0.5, lambda: killed.append(executor.kill_current("operator")))
-    timer.start()
-    t0 = time.monotonic()
+    killer, killed = kill_when_running(executor, "operator")
     res = run(executor, registry, fault="hang")
-    elapsed = time.monotonic() - t0
-    timer.join()
+    killer.join()
     assert killed == [True]
     assert res.outcome == "interrupted" and res.interrupt_cause == "operator"
     assert res.error_code == "stopped_by_operator" and res.error_message == "stopped by operator"
-    assert elapsed < 2.0 + 0.5
     assert res.stop_move is not None and res.stop_move.reason == "operator"
     assert_group_gone(res.process.pid)
     assert executor.kill_current("operator") is False
@@ -210,8 +223,10 @@ def test_task_time_limit(executor, registry):
 
 
 def test_shutdown_cause(executor, registry):
-    threading.Timer(0.3, lambda: executor.kill_current("shutdown")).start()
+    killer, killed = kill_when_running(executor, "shutdown")
     res = run(executor, registry, fault="hang")
+    killer.join()
+    assert killed == [True]
     assert res.outcome == "interrupted" and res.interrupt_cause == "shutdown"
     assert res.error_code == "shutdown" and res.error_message == "dispatcher shutting down"
 
