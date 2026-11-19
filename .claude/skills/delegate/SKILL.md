@@ -37,7 +37,7 @@ Launch with the Agent tool and the agent's `subagent_type`, one task at a time. 
 
 ### 5. After the report
 
-- Verify with commands only: `uv run pytest -q 2>&1 | tail -n 15`, `git status --short`, `git diff --stat`.
+- Verify with commands only: `set -o pipefail; uv run pytest -q 2>&1 | tail -n 15` (a non-zero exit means failure), `git status --short`, `git diff --stat`.
 - Check the report for deviations and decisions, and relay them to the user.
 - Commit with the `git-commit` skill.
 - When the work is done, run a fresh read-only reviewer subagent that checks conformance with the docs.

@@ -61,7 +61,7 @@ Package commands (golden files, fault injection, opt-in tests) live in the folde
   - `tests-dev`: test infrastructure only (pytest plugin, helpers, markers, golden mechanism, coverage, CI) and `tests/docs/testing.md`. Tests of package behaviour go with the package agent.
   - `claude-config-dev`: anything under `.claude/` (agents, skills, hooks, settings). `CLAUDE.md` files go with the agent that owns the folder.
   - A task that touches several packages is split into one task per agent, run in sequence (the side that defines the contract first). Each agent stops and reports when it needs a change on the other side.
-- It verifies with commands only (`uv run pytest -q 2>&1 | tail -n 15`, `git status --short`, `git diff --stat`) and commits per task with the `git-commit` skill (`.claude/skills/git-commit/`).
+- It verifies with commands only (`set -o pipefail; uv run pytest -q 2>&1 | tail -n 15`, `git status --short`, `git diff --stat`) and commits per task with the `git-commit` skill (`.claude/skills/git-commit/`).
 - It does not read the whole doc set or source itself; that exhausts its context before the work starts.
 - Subagents record any gap they fill in the owning doc. Dev agents report in 300 words or fewer: files changed, docs updated and why, test and lint results where run, any gap filled in a doc, deviations and decisions made, and anything left open or out of scope (the reviewer has its own format).
 - Before each commit, run the `reviewer` subagent (`.claude/agents/reviewer.md`) on the uncommitted diff; after fixing blocking findings, run it again on the fix diff only.

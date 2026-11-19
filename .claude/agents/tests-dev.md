@@ -26,8 +26,8 @@ Read `tests/docs/testing.md` and only the files the task needs. Do not read the 
 ## Verify before reporting
 
 ```bash
-uv run pytest -q 2>&1 | tail -n 15
-uv run pytest -m integration 2>&1 | tail -n 5
+set -o pipefail; uv run pytest -q 2>&1 | tail -n 15
+set -o pipefail; uv run pytest -m integration 2>&1 | tail -n 5
 uv run ruff format .
 uv run ruff check .
 ```

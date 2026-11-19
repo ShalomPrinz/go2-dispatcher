@@ -42,7 +42,7 @@ rather than once at the end:
 the moment a concern is finished and coherent on its own, commit it.
 
 Before each commit, in the worktree: `uv run ruff format .`, `uv run ruff check .` and
-`uv run pytest -q 2>&1 | tail -n 15` must be clean. One concern per commit, with the docs it changes
+`set -o pipefail; uv run pytest -q 2>&1 | tail -n 15` must be clean (a non-zero exit stops the commit). One concern per commit, with the docs it changes
 in the same commit (CLAUDE.md, Documentation rules). Stage named paths, not `git add -A`. Message:
 `<area>: <imperative summary>` as in `git log`, ending with the attribution line the session gives.
 You do not need the user to invoke anything; the worktree already carries the authorisation.
