@@ -17,6 +17,7 @@ class FakeSession:
     def __init__(self, reply):
         self.reply = reply
         self.dropped = False
+        self.calls: list[str] = []
 
     def client(self):
         return self
@@ -29,7 +30,10 @@ class FakeSession:
             raise self.reply
         return self.reply
 
-    def action(self, *args, **kwargs):
+    def action(self, call, **kwargs):
+        self.calls.append(call)
+        if isinstance(self.reply, list):
+            return self.reply.pop(0)
         return self.move()
 
 
@@ -102,3 +106,20 @@ def test_single_action_settles_only_on_success(session):
     )
     _, sleeps = session(0)
     assert motion.single_action("StandDown", 2.0).status == "ok" and sleeps == [2.0]
+
+
+def test_actions_stop_at_the_first_failing_call(session):
+    fake, sleeps = session([0, 1])
+    o = motion.actions(("StandUp", "BalanceStand"), 3.0)
+    assert (o.error_code, o.error_message, o.observations, sleeps) == (
+        "sdk_error",
+        "BalanceStand returned 1",
+        {"sdk_ret": 1},
+        [],
+    )
+    fake, sleeps = session([5, 0])
+    assert motion.actions(("StandUp", "BalanceStand"), 3.0).error_message == "StandUp returned 5"
+    assert fake.calls == ["StandUp"]
+    fake, sleeps = session([0, 0])
+    o = motion.actions(("StandUp", "BalanceStand"), 3.0)
+    assert (o.status, fake.calls, sleeps) == ("ok", ["StandUp", "BalanceStand"], [3.0])

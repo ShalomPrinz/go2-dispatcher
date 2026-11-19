@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections.abc import Sequence
 from typing import NamedTuple
 
 from contract import backend
@@ -90,19 +91,27 @@ def move(velocity: Velocity, duration_s: float, target: MoveTarget | None = None
 def single_action(call: str, settle_s: float) -> SkillOutcome:
     """Ask the robot service to run ``call`` (one of protocol.ACTIONS); on success wait ``settle_s`` (via
     backend.sleep) so state_after is sampled after the motion ends."""
+    return actions((call,), settle_s)
+
+
+def actions(calls: Sequence[str], settle_s: float) -> SkillOutcome:
+    """Run ``calls`` (each one of protocol.ACTIONS) in order; the first non-zero code ends the sequence as
+    ``sdk_error`` naming that call. On success wait ``settle_s`` once, after the last call."""
     if faults.injected_error():
         obs = {"sdk_ret": STUB_ERR_INJECTED}
         return SkillOutcome.error(
-            ErrorCode.SDK_ERROR, f"{call} returned {STUB_ERR_INJECTED}", observations=obs, timing={}
+            ErrorCode.SDK_ERROR, f"{calls[0]} returned {STUB_ERR_INJECTED}", observations=obs, timing={}
         )
     t = time.monotonic()
-    try:
-        ret = robot_client.session.client().action(call, token=robot_client.lease_token())
-    except (Refused, ServiceUnavailable) as e:
-        return _refused(e, {}, {"exec_ms": ms_since(t)})
-    obs = {"sdk_ret": ret}
-    if ret != 0:
-        timing = {"exec_ms": ms_since(t)}
-        return SkillOutcome.error(ErrorCode.SDK_ERROR, f"{call} returned {ret}", observations=obs, timing=timing)
+    ret = 0
+    for call in calls:
+        try:
+            ret = robot_client.session.client().action(call, token=robot_client.lease_token())
+        except (Refused, ServiceUnavailable) as e:
+            return _refused(e, {}, {"exec_ms": ms_since(t)})
+        if ret != 0:
+            obs = {"sdk_ret": ret}
+            timing = {"exec_ms": ms_since(t)}
+            return SkillOutcome.error(ErrorCode.SDK_ERROR, f"{call} returned {ret}", observations=obs, timing=timing)
     backend.sleep(settle_s)
-    return SkillOutcome.ok(observations=obs, timing={"exec_ms": ms_since(t)})
+    return SkillOutcome.ok(observations={"sdk_ret": ret}, timing={"exec_ms": ms_since(t)})

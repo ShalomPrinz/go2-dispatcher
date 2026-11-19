@@ -35,7 +35,7 @@ Proposed by the advisor. Participants interact with the Go2 under several **skil
 
 Motivating paper: **OpenGo**, a parameterised skill library on a real Go2 ([references.md](references.md)). It found medium granularity (fixed execution functions with LLM-tunable parameters) to be the sweet spot. Low-level primitives are flexible but slow, context-hungry and accumulate errors; high-level macros are efficient but opaque and cannot adapt mid-execution.
 
-The current skill set (five skills) is the atomic tier. Other tiers are loaded as separate skill folders (`skills.dir`, [configuration.md](configuration.md)); building them is on the [roadmap](roadmap.md#future-ideas).
+The current skill set (six skills) is the atomic tier. Other tiers are loaded as separate skill folders (`skills.dir`, [configuration.md](configuration.md)); building them is on the [roadmap](roadmap.md#future-ideas).
 
 The **planning horizon** (maximum steps per plan) is one config value. Horizon 1, k and "large" give one-step, batch and full-plan behaviour on the same code path.
 
@@ -110,7 +110,7 @@ What the logs imply for the baseline. Details of the harness are decided when it
 
 ## Current status
 
-- **v1 is implemented** and tested against the stub backend: the dispatcher loop, five skills, the stop path and limits, CLI and Telegram transports, and the run log.
+- **v1 is implemented** and tested against the stub backend: the dispatcher loop, six skills, the stop path and limits, CLI and Telegram transports, and the run log.
 - **The real backend has run on the robot** in supervised runs with OpenRouter free models (logs in `logs/openrouter/real/`). Robot-side values not yet measured by a run stay open in the supervised checklist in [robot.md](../services/robot/docs/robot.md).
 - **The Claude request has not been verified against the live API** (Sonnet 5.5 with `thinking: between_tools` and auto tool choice); the OpenRouter request has. See [llm.md](../dispatcher/docs/llm.md).
 - All numeric limits are starting values to be tuned from logs and robot runs.

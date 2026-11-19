@@ -85,7 +85,7 @@ walk forward one metre, then tell me if you see a person
 sit down
 ```
 
-Tasks run one after another in one process. The previous task's summary **carries over** from line to line, as it does between Telegram messages; the robot state does not: each task reads a fresh one through the [robot service](#robot-service). One `sit` affects every later task, because no skill can stand the robot up ([robot.md](../services/robot/docs/robot.md#open-robot-side-questions)). A reset per task is a future idea ([roadmap.md](roadmap.md#future-ideas)).
+Tasks run one after another in one process. The previous task's summary **carries over** from line to line, as it does between Telegram messages; the robot state does not: each task reads a fresh one through the [robot service](#robot-service). One `sit` affects every later task until a `stand` step or `go2 --reset-stub` stands the robot up again. A reset per task is a future idea ([roadmap.md](roadmap.md#future-ideas)).
 
 ### Latency report
 
@@ -267,7 +267,7 @@ The skill's error message, stderr and validation errors never reach Telegram; th
 
 The stub replaces only the SDK layer inside the skill process. Processes, timeouts, kills and StopMove run for real.
 
-`go2 --reset-stub` puts the stub back in `stub.initial_posture`. Use it after a `sit`, because there is no `stand` skill. `run`, `batch` and `go2 bot` reset the stub once at startup (through `services.robot.stub.reset_stub`), then start the [robot service](#robot-service), as on the real robot. Each task reads its state through it. The stub is not reset between tasks.
+`go2 --reset-stub` puts the stub back in `stub.initial_posture`. Use it after a `sit` to stand the stub without a task; a `stand` step does the same within a task. `run`, `batch` and `go2 bot` reset the stub once at startup (through `services.robot.stub.reset_stub`), then start the [robot service](#robot-service), as on the real robot. Each task reads its state through it. The stub is not reset between tasks.
 
 ## Robot service
 

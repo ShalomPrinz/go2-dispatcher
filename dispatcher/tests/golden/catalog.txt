@@ -10,6 +10,12 @@ sit: Lower the robot's body to the ground (sit or lie down).
   Requires: None. Already sitting is not an error.
   Effect: Lowers the body to the ground; the robot is then sitting.
   Limits: None.
+stand: Stand the robot up from sitting or lying down, ready to move.
+  - no parameters
+  Use when: The robot is sitting and should stand up, for example before it walks, turns or stretches.
+  Requires: None. Already standing is not an error.
+  Effect: Raises the body and balances it; the robot is then standing and can move.
+  Limits: None.
 stretch: Perform the robot's built-in stretch routine.
   - no parameters
   Use when: The robot should stretch.

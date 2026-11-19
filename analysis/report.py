@@ -16,7 +16,7 @@ TARGET_CALL_MS = 4000.0  # the advisor's per-call target (dispatcher/docs/run-lo
 CALL_TYPES = ("initial", "plan_complete", "checkpoint", "failure", "schema_retry")
 FIRST_CALL_TYPE = "initial"
 # default lists for the built-in skills (the report reads logs, not the registry); a test checks them against `moves`
-MOTION_SKILLS = frozenset({"walk", "turn", "sit", "stretch"})
+MOTION_SKILLS = frozenset({"walk", "turn", "sit", "stretch", "stand"})
 STATIONARY_SKILLS = frozenset({"detect_object"})
 SKILL_SETS = SkillSets(MOTION_SKILLS, STATIONARY_SKILLS)
 DATE_ONLY_LEN = 10  # YYYY-MM-DD

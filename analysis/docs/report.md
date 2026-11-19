@@ -54,7 +54,7 @@ A task is measured only when its log has `task_start`, `task_end`, at least one 
 
 ## Skill lists
 
-`MOTION_SKILLS` (`walk`, `turn`, `sit`, `stretch`) and `STATIONARY_SKILLS` (`detect_object`) are the default lists for the built-in skills, matched against `ref.skill`, which every log with `ref` holds. They are a documented default, not read from the registry at report time ([below](#design-decisions)). A test, `test_skill_sets_match_the_catalog`, checks them against each built-in skill's `moves` declaration in its `SKILL.md`, which the registry checks against the skill's `POLICY` ([contract.md](../../contract/docs/contract.md)), so a built-in skill added without being classified fails the suite. A study with another skill set extends the lists.
+`MOTION_SKILLS` (`walk`, `turn`, `sit`, `stretch`, `stand`) and `STATIONARY_SKILLS` (`detect_object`) are the default lists for the built-in skills, matched against `ref.skill`, which every log with `ref` holds. They are a documented default, not read from the registry at report time ([below](#design-decisions)). A test, `test_skill_sets_match_the_catalog`, checks them against each built-in skill's `moves` declaration in its `SKILL.md`, which the registry checks against the skill's `POLICY` ([contract.md](../../contract/docs/contract.md)), so a built-in skill added without being classified fails the suite. A study with another skill set extends the lists.
 
 ## Design decisions
 

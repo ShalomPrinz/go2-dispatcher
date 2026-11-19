@@ -53,7 +53,7 @@ def step(skill, **params):
 def test_unknown_skill_lists_names(registry):
     filled, v = check_step(step("fly", height=2), registry)
     assert filled is None
-    assert v == ["unknown skill 'fly'; available: detect_object, sit, stretch, turn, walk"]
+    assert v == ["unknown skill 'fly'; available: detect_object, sit, stand, stretch, turn, walk"]
 
 
 def test_unknown_param(registry):

@@ -51,7 +51,6 @@ Not scheduled.
 | How are skill granularity and planning horizon crossed in the experiment? | — | Experiment design with the advisor |
 | Does the OpenClaw baseline run under one granularity condition or all of them? | — | Experiment design (task set) |
 | `max_llm_calls` per horizon condition. At horizon 1 long tasks may hit the cap, so `CALL_BUDGET_EXHAUSTED` rates partly reflect the cap. | One value for all conditions, logged per task | Experiment design |
-| Add a `stand` skill (`StandUp` then `BalanceStand`, with a settle wait)? No skill can stand the robot up: after `sit`, motion fails until a person stands it up, and in a batch run one `sit` affects every later task. | Not added; the model sees `Posture: sitting` and should `ABORT` with an explanation. Adding it is one `SKILL.md` plus one module. Recommended. | Decide before experiments |
 | Final wording of the system text, notices and operator messages. It must be identical across conditions, because directive text steers behaviour. | Current texts in `prompts.py` (system text, notices) and `operator_messages.py` (operator messages) ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)) | Freeze before experiments |
 | Is the horizon-rejection rate acceptable, or should long plans be handled differently? | Rejected, never truncated; rate logged ([llm.md](../dispatcher/docs/llm.md)) | Inspect the rate of `plan_invalid` with `rejection_kind == "horizon"` from runs |
 | Jev (a "TypeSafe AI" decision model) as an alternative LLM layer? The planner only needs decision making plus quantified parameters (for example "walk 3"). | Under consideration, not decided | Advisor and student |
@@ -69,7 +68,7 @@ The gate for experiments with participants, collected from the sections above. E
 
 1. Resolve the [pending human work](#pending-human-work) below (live API check, robot checklist, Python pin, Telegram test, odometry source and accuracy).
 2. Implement the [v2 plan](#v2-plan).
-3. Build the medium and composite skill tiers ([future ideas](#future-ideas)); decide the `stand` skill and whether `batch` needs a per-task reset.
+3. Build the medium and composite skill tiers ([future ideas](#future-ideas)); decide whether `batch` needs a per-task reset.
 4. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
 5. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
 6. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).

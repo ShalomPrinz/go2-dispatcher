@@ -59,7 +59,7 @@ The `services.robot` package: the robot service, its protocol and client, the re
 | Document | Owns |
 |---|---|
 | [service.md](../services/robot/docs/service.md) | The robot package: its client surface, the robot service and its lease, the stub backend (sim robot) and fault injection. |
-| [robot.md](../services/robot/docs/robot.md) | The Go2 EDU side: robot facts, SDK and DDS usage, state sampling and the posture rule, the real backend, settle waits, robot-side open questions (odometry, `stand` skill, `Move` while sitting), and the supervised robot checklist with its recorded results. |
+| [robot.md](../services/robot/docs/robot.md) | The Go2 EDU side: robot facts, SDK and DDS usage, state sampling and the posture rule, the real backend, settle waits, robot-side open questions (odometry, real `stand` calls, `Move` while sitting), and the supervised robot checklist with its recorded results. |
 
 ### Vision (`services/vision/docs/`)
 

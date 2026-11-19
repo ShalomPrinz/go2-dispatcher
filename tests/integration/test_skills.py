@@ -1,4 +1,4 @@
-"""The five skills on the stub backend, with the robot service and an armed lease: contract, stub behaviour,
+"""The six skills on the stub backend, with the robot service and an armed lease: contract, stub behaviour,
 faults, orphan watchdog (contract/docs/contract.md, skills/docs/skills.md, tests/docs/testing.md)."""
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ VALID = {
     "walk": {"direction": "forward", "distance_m": 0.3},
     "turn": {"direction": "left", "angle_deg": 30},
     "sit": {},
+    "stand": {},
     "stretch": {},
     "detect_object": {"target": "chair"},
 }
@@ -223,6 +224,29 @@ def test_sit_then_walk_fails(tmp_path, svc):
 def test_sit_while_sitting_is_ok(tmp_path, svc):
     stub_state.write_posture("sitting", state_file(tmp_path))
     run_ok("sit", {}, svc.arm())
+
+
+def test_stand_after_sit_lets_walk_run(tmp_path, svc):
+    stub_state.write_posture("sitting", state_file(tmp_path))
+    resp = run_ok("stand", {}, svc.arm())
+    assert resp.observations == {"sdk_ret": 0}
+    assert resp.state_after is not None and resp.state_after.posture == "standing"
+    run_ok("walk", VALID["walk"], svc.arm())
+
+
+def test_stand_while_standing_is_ok(svc):
+    run_ok("stand", {}, svc.arm())
+
+
+def test_stand_rejected_by_the_robot(tmp_path, svc):
+    """rejected: StandUp returns the SDK's timeout code; BalanceStand is not sent and the robot keeps sitting."""
+    stub_state.write_posture("sitting", state_file(tmp_path))
+    proc = run_module("stand", {}, svc.arm(fault="rejected"))
+    resp = RESPONSE.validate_python(single_response(proc))
+    assert proc.returncode == 1
+    assert resp.error is not None and resp.error.code == "sdk_error"
+    assert resp.error.message.startswith("StandUp returned ")
+    assert stub_state.read_posture(state_file(tmp_path)) == "sitting"
 
 
 def test_stretch_while_sitting_fails(tmp_path, svc):

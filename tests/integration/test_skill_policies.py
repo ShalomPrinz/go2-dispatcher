@@ -14,6 +14,7 @@ from services.robot import protocol, read_state, stop_move
 from skills.detect_object import skill as detect_object
 from skills.runtime import motion
 from skills.sit import skill as sit
+from skills.stand import skill as stand
 from skills.stretch import skill as stretch
 from skills.turn import skill as turn
 from skills.walk import skill as walk
@@ -34,6 +35,7 @@ MOTION_S = {
     "walk": lambda p: p["distance_m"] / walk.VELOCITY_MPS,
     "turn": lambda p: math.radians(p["angle_deg"]) / turn.YAW_RATE_RPS * turn.CAP_FACTOR + turn.CAP_S,
     "sit": lambda p: sit.SETTLE_S,
+    "stand": lambda p: stand.SETTLE_S,
     "stretch": lambda p: stretch.SETTLE_S,
     "detect_object": lambda p: 0.0,
 }
@@ -63,12 +65,13 @@ def test_sport_client_timeouts_cover_a_lost_reply():
     for name in ("walk", "turn", "sit", "stretch"):
         p = max_params(name)
         assert REGISTRY[name].policy.timeout_s(p) >= budget_s + MOTION_S[name](p), name
+    assert stand.POLICY.timeout_s({}) >= budget_s + protocol.SPORT_CLIENT_TIMEOUT_S + stand.SETTLE_S  # two calls
     assert stop_move.POLICY.timeout_s({}) >= budget_s + stop_move.SETTLE_S
 
 
 def test_motion_costs():
     assert walk.POLICY.motion_cost({"direction": "forward", "distance_m": 1.5}) == MotionCost(distance_m=1.5)
     assert turn.POLICY.motion_cost({"direction": "left", "angle_deg": 90}) == MotionCost(rotation_deg=90)
-    for mod in (sit, stretch, detect_object):
+    for mod in (sit, stand, stretch, detect_object):
         assert mod.POLICY.motion_cost({}) == MotionCost()
     assert detect_object.POLICY.context_observations == ("object_found", "position", "closeness", "confidence")
