@@ -34,6 +34,8 @@ SIM_PERIOD_S = 0.02  # the sim publishes the stub state at 50 Hz, the rate assum
 
 STAND_DOWN_S = 1.5
 STRETCH_S = 3.0
+STAND_UP_S = 1.5  # (tunable)
+BALANCE_STAND_S = 0.5  # (tunable)
 BODY_HEIGHT_STANDING_M = 0.32
 BODY_HEIGHT_SITTING_M = 0.08
 
@@ -154,6 +156,24 @@ class SimRobot:
         if state.posture != "standing":
             return STUB_ERR_NOT_STANDING
         stub_sleep(STRETCH_S)
+        return 0
+
+    def StandUp(self) -> int:
+        with self._lock:
+            state = read_state(self.path)
+            if state.posture == "standing" or state.condition == "fallen":
+                return 0
+            write_state(replace(state, posture="standing", command=None, sequence_s=0.0), self.path)
+        stub_sleep(STAND_UP_S)
+        return 0
+
+    def BalanceStand(self) -> int:
+        state = read_state(self.path)
+        if state.condition == "fallen":
+            return 0
+        if state.posture != "standing":
+            return STUB_ERR_NOT_STANDING
+        stub_sleep(BALANCE_STAND_S)
         return 0
 
     def inject(self, condition: Condition) -> None:

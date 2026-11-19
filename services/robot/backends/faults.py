@@ -88,6 +88,12 @@ class FaultySportClient:
     def Stretch(self) -> int:
         return self._action("Stretch")
 
+    def StandUp(self) -> int:
+        return self._action("StandUp")
+
+    def BalanceStand(self) -> int:
+        return self._action("BalanceStand")
+
 
 class FaultFileArm:
     """The sim backend's arm hook: clear the wrapper before the old lease's StopMove, then arm it with the fault

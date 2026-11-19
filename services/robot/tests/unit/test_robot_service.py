@@ -59,6 +59,14 @@ class Recorder:
         self.calls.append("Stretch")
         return 0
 
+    def StandUp(self) -> int:
+        self.calls.append("StandUp")
+        return 0
+
+    def BalanceStand(self) -> int:
+        self.calls.append("BalanceStand")
+        return 0
+
 
 class Served(NamedTuple):
     path: str
@@ -220,6 +228,14 @@ def stopped_after_moving(robot: Recorder) -> bool:
     """The robot moved, the last call is StopMove and no Move followed the first StopMove."""
     calls = list(robot.calls)
     return "Move" in calls and calls[-1] == "StopMove" and "Move" not in calls[calls.index("StopMove") :]
+
+
+def test_service_runs_the_stand_actions(service):
+    path, _, robot = service
+    with RobotClient.connect(path) as skill, RobotClient.connect(path, control=True) as control:
+        control.arm("t", 5.0)
+        assert (skill.action("StandUp", token="t"), skill.action("BalanceStand", token="t")) == (0, 0)
+    assert robot.calls[:2] == ["StandUp", "BalanceStand"]
 
 
 def test_motion_needs_the_armed_lease_on_one_connection(service):

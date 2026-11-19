@@ -41,7 +41,7 @@ MIN_STREAM_PERIOD_S = 0.02  # the service raises a shorter subscribe period_ms t
 CMD_PERIOD_S = 0.1  # Move period of the service's motion loop (10 Hz)
 SPORT_CLIENT_TIMEOUT_S = 5.0  # SDK reply wait of the service's sport client (tunable, services/robot/docs/service.md)
 MAX_TIMEOUT_S = 600.0  # the longest lease an arm may ask for
-ACTIONS = ("StandDown", "Stretch")  # the sport client actions the service runs as primitives
+ACTIONS = ("StandDown", "Stretch", "StandUp", "BalanceStand")  # the sport client actions the service runs as primitives
 ACTION_WAIT_S = SPORT_CLIENT_TIMEOUT_S + REPLY_WAIT_S  # a skill's wait for an action reply
 
 ROLE_CONTROL = "control"

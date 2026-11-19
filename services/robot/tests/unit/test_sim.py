@@ -131,6 +131,23 @@ def test_stand_down_clears_the_command(state):
     assert sim.Stretch() == sim_backend.STUB_ERR_NOT_STANDING
 
 
+def test_stand_up_then_balance_stand_restores_a_walking_robot(state):
+    sim = sim_backend.SimRobot()
+    assert sim.StandDown() == 0 and sim.BalanceStand() == sim_backend.STUB_ERR_NOT_STANDING
+    assert sim.StandUp() == 0 and stub_state.read_state(state).posture == "standing"
+    assert sim_backend.sample_state().mode == sim_backend.MODE_STANDING
+    assert sim.BalanceStand() == 0 and sim.StandUp() == 0  # both are no-ops while standing
+    assert sim.Move(0.5, 0.0, 0.0) == 0 and sim.StopMove() == 0
+    assert stub_state.read_state(state) == stub_state.StubState("standing", stub_state.Pose())
+
+
+def test_stand_up_and_balance_stand_leave_a_fallen_robot_fallen(state):
+    sim = sim_backend.SimRobot()
+    sim.inject("fallen")
+    assert (sim.StandUp(), sim.BalanceStand()) == (0, 0)
+    assert stub_state.read_state(state).condition == "fallen"
+
+
 def test_obstacle_ray_cast_follows_the_pose(state, monkeypatch):
     monkeypatch.setenv(STUB_OBJECTS, json.dumps({"chair": {"x": 2.0, "y": 0.0}, "person": {"x": 0.0, "y": 9.0}}))
     near = 2.0 - sim_backend.OBSTACLE_RADIUS_M
@@ -247,10 +264,12 @@ def test_rejected_and_stop_error_stick_until_the_next_arm(state):
     """Actions fire the fault before the call; the sticky faults never reach the sim robot."""
     client = FaultySportClient(sim_backend.SimRobot())
     client.arm("rejected")
-    assert (client.StandDown(), client.Stretch(), client.Move(WALK_MPS, 0.0, 0.0)) == (
-        SDK_ERR_API_TIMEOUT,
-        SDK_ERR_API_TIMEOUT,
+    assert (client.StandDown(), client.Stretch(), client.StandUp(), client.BalanceStand()) == (SDK_ERR_API_TIMEOUT,) * 4
+    assert client.Move(WALK_MPS, 0.0, 0.0) == SDK_ERR_CLIENT_SEND
+    assert stub_state.read_state(state) == stub_state.StubState()
+    assert (client.Move(WALK_MPS, 0.0, 0.0), client.Stretch()) == (
         SDK_ERR_CLIENT_SEND,
+        SDK_ERR_API_TIMEOUT,
     )
     assert stub_state.read_state(state) == stub_state.StubState()
     client.arm("stop_error")
@@ -262,7 +281,9 @@ def test_rejected_and_stop_error_stick_until_the_next_arm(state):
     assert stub_state.read_state(state).posture == "sitting"
 
 
-@pytest.mark.parametrize("kind, call", [("service_crash", "Move"), ("service_hang", "Stretch")])
+@pytest.mark.parametrize(
+    "kind, call", [("service_crash", "Move"), ("service_hang", "Stretch"), ("service_hang", "StandUp")]
+)
 def test_service_faults_act_on_the_process(state, monkeypatch, kind, call):
     fired: list[str] = []
     monkeypatch.setattr(faults, "apply_process_fault", fired.append)

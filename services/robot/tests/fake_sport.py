@@ -34,3 +34,11 @@ class FakeClient:
     def Stretch(self):
         self.calls.append("Stretch")
         return 0
+
+    def StandUp(self):
+        self.calls.append("StandUp")
+        return 0
+
+    def BalanceStand(self):
+        self.calls.append("BalanceStand")
+        return 0
