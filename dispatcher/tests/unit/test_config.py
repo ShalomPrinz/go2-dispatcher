@@ -7,15 +7,19 @@ from pathlib import Path
 
 import pytest
 
+from contract.stub import parse_objects
 from dispatcher.config import (
     Config,
     build_config,
     load_config,
     load_config_and_env,
     load_env_file,
+    load_stub_room,
     parse_env_text,
+    stub_room_names,
 )
 from dispatcher.models import ConfigError
+from dispatcher.transports import cli
 from tests.helpers import REPO_ROOT
 
 
@@ -147,6 +151,38 @@ def test_objects(tmp_path):
     bad(tmp_path, {"stub": {"objects": {"chair": {"y": 0.0}}}}, "stub.objects: .*'chair'")
     bad(tmp_path, {"stub": {"objects": {"cell phone": {"x": 1.0, "y": 0.0}}}}, "'cell phone' needs height_m")
     bad(tmp_path, {"stub": {"detections": {"chair": "center:near"}}}, "stub.detections: unknown key")
+
+
+def test_room_resolves_to_its_objects(tmp_path):
+    cfg = ok(tmp_path, {"stub": {"room": "bottle_ahead"}})
+    assert cfg.stub.room == "bottle_ahead"
+    assert cfg.stub.objects == {"bottle": {"x": 3.0, "y": 0.0}}
+
+
+def test_room_rules(tmp_path):
+    bad(tmp_path, {"stub": {"room": "empty", "objects": {"chair": {"x": 1.0, "y": 0.0}}}}, "mutually exclusive")
+    bad(tmp_path, {"stub": {"room": "nope"}}, "unknown room 'nope'; available: .*bottle_ahead, cluttered")
+    real = {"backend": "real", "network_interface": "eth0"}
+    bad(tmp_path, {"robot": real, "stub": {"room": "empty"}}, 'stub.room must be empty when robot.backend = "real"')
+
+
+def test_room_flag_replaces_the_configs_world(tmp_path):
+    args = cli._parser().parse_args(["--room", "dog_behind", "catalog"])
+    data = {"stub": {"room": "empty", "objects": {}}, "log": {"dir": "logs"}}
+    assert build_config(data, tmp_path, cli._overrides(args)).stub.room == "dog_behind"
+    data = {"stub": {"objects": {"chair": {"x": 1.0, "y": 0.0}}}}
+    assert build_config(data, tmp_path, cli._overrides(args)).stub.objects == {
+        "dog": {"x": -2.5, "y": 0.3, "height_m": 0.5}
+    }
+
+
+def test_every_shipped_room_parses():
+    names = stub_room_names()
+    assert {"bottle_ahead", "cluttered", "empty", "dog_behind"} <= set(names)
+    for name in names:
+        room = load_stub_room(name)
+        assert room.description.strip()
+        parse_objects(room.objects)
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,6 @@
+description = "A chair 1 m ahead limits walks; a person to the left; a cup behind."
+
+[objects]
+chair = { x = 1.0, y = 0.0 }
+person = { x = 0.0, y = 2.5 }
+cup = { x = -2.0, y = 0.0, height_m = 0.12 }

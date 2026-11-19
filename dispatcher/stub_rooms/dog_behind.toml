@@ -1,0 +1,4 @@
+description = "A dog 2.5 m behind: the target is visible only after turning around."
+
+[objects]
+dog = { x = -2.5, y = 0.3, height_m = 0.5 }

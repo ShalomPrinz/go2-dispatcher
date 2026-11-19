@@ -67,6 +67,7 @@ def _parser() -> argparse.ArgumentParser:
         metavar="STEP:KIND",
         help="inject a stub fault at dispatched step STEP (repeatable; replaces stub.faults)",
     )
+    p.add_argument("--room", metavar="NAME", help="use the stub room NAME (overrides stub.room, replaces stub.objects)")
     p.add_argument(
         "--reset-stub", action="store_true", help="reset the stub state file to stub.initial_posture and exit"
     )
@@ -105,6 +106,9 @@ def _overrides(args: argparse.Namespace) -> dict[str, Any]:
         out["loop.planning_horizon"] = args.horizon
     if args.fault:
         out["stub.faults"] = [_parse_fault(f) for f in args.fault]
+    if args.room is not None:
+        out["stub.room"] = args.room
+        out["stub.objects"] = {}  # the flag replaces the config's world (docs/configuration.md)
     return out
 
 

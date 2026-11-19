@@ -1,0 +1,4 @@
+description = "A bottle 3 m straight ahead: approach a visible target."
+
+[objects]
+bottle = { x = 3.0, y = 0.0 }

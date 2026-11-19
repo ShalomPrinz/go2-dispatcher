@@ -90,6 +90,7 @@ There is no `temperature` key (adding one is an unknown-key error), and `tool_ch
 | `time_scale` | float | `0.1` | > 0 | Multiplies every simulated duration (motion loops, settle waits, detection delay). |
 | `initial_posture` | `"standing"` \| `"sitting"` | `"standing"` | | Posture written to the state file, with the pose reset to the origin, at startup by `run`, `batch`, `go2 bot` and `--reset-stub`. |
 | `state_file` | path | `"logs/.stub_state.json"` | | JSON file that holds the stub posture and odometry pose. Shared by all skill processes. |
+| `room` | str | `""` | the name of a file in `dispatcher/stub_rooms/`; exclusive with a non-empty `objects`; must be empty when `backend = "real"` | A tracked, named stub world ([below](#stub-rooms)). Its `objects` become `stub.objects`. |
 | `objects` | table str → `{x, y, height_m?}` | `{}` | keys are COCO class names; `x`, `y` finite numbers; optional `height_m` > 0, required for classes without a default height; no other keys | Objects in the stub world, in metres in the world (odometry) frame: the robot starts at (0, 0) facing +x, +y is left. The stub camera projects them from the current pose. Passed to skill processes as `GO2_STUB_OBJECTS`; see [service.md](../services/robot/docs/service.md#stub-backend) for the default heights and [vision.md](../services/vision/docs/vision.md#stub-camera) for the projection. |
 | `faults` | list of `{step, kind}` | `[]` | `step` int ≥ 1, unique; `kind` one of the [fault kinds](../services/robot/docs/service.md#fault-injection) (`contract.faults.FaultKind`, [contract.md](../contract/docs/contract.md#the-package)); must be empty when `backend = "real"` | Faults injected by dispatched step number (counted across the task). See [service.md](../services/robot/docs/service.md#fault-injection). |
 
@@ -102,6 +103,22 @@ faults = [ { step = 2, kind = "hang" } ]
 ```
 
 The 80 class names are in `contract/vision.py` (`COCO_CLASSES`).
+
+#### Stub rooms
+
+A room is a stub world kept in the repo: one file `dispatcher/stub_rooms/<name>.toml` with a one-line `description` and an `objects` table in the `stub.objects` format. Adding a file adds a room; no code changes. Rooms are found relative to the package, not the base dir, so every config folder can use them. With `stub.room` set, the room's objects replace `stub.objects` after validation, so `task_start.config` logs both the room name and the objects the stub saw ([run-log.md](../dispatcher/docs/run-log.md#task_start)).
+
+| Room | Objects | Use |
+|---|---|---|
+| `bottle_ahead` | bottle at (3.0, 0.0) | approach a target straight ahead |
+| `cluttered` | chair (1.0, 0.0), person (0.0, 2.5), cup (−2.0, 0.0, 0.12 m high) | the chair 0.85 m ahead limits walks; the person to the left for search and approach |
+| `empty` | none | nothing to find; every obstacle distance is null |
+| `dog_behind` | dog at (−2.5, 0.3), 0.5 m high | the target is visible only after turning around |
+
+```toml
+[stub]
+room = "cluttered"
+```
 
 ### `[log]`
 
@@ -124,6 +141,7 @@ Each failure below is a config error:
 - `robot.backend = "real"` with a blank `robot.network_interface`.
 - `robot.backend = "real"` with a non-empty `stub.faults`.
 - `stub.faults[].kind` not one of the [fault kinds](../services/robot/docs/service.md#fault-injection) (`contract.faults.FaultKind`, [contract.md](../contract/docs/contract.md#the-package)); `stub.faults[].step` not an integer ≥ 1; the same step listed twice.
+- `stub.room` that names no file in `dispatcher/stub_rooms/` (the message lists the available rooms); `stub.room` together with a non-empty `stub.objects`; `robot.backend = "real"` with a non-empty `stub.room`; a room file that is invalid TOML, lacks `description` or `objects`, has another key, or has objects that break the `stub.objects` rules below.
 - `stub.objects` key not in `COCO_CLASSES`, or an entry that breaks the rules of `contract.stub.parse_objects` (missing `x` or `y`, a non-finite number, `height_m` ≤ 0, an extra key, or no `height_m` for a class without a default). The config check calls `parse_objects`, so it cannot drift from what the skill process accepts. The removed key `stub.detections` is reported as `stub.detections: unknown key`.
 - Integers ≥ 1: `planning_horizon`, `max_failures`, `max_llm_calls`, `context_history_k`, `max_tokens`.
 - Floats > 0: `task_time_limit_s`, `request_timeout_s`, `stub.time_scale`.
@@ -153,8 +171,9 @@ Other startup errors also exit with code 2 (registry error, missing API key or b
 | `--backend stub\|real` | `robot.backend` |
 | `--horizon N` | `loop.planning_horizon` |
 | `--fault STEP:KIND` (repeatable) | replaces `stub.faults` |
+| `--room NAME` | `stub.room`, and sets `stub.objects` to `{}` (replaces the config's world) |
 
-A malformed `--fault` value is a config error, and so is `--fault` together with the real backend. `go2 bot` takes only `--config`.
+A malformed `--fault` value is a config error, and so is `--fault` together with the real backend; `--room` follows the `stub.room` rules. `go2 bot` takes only `--config`.
 
 ## `.env` file
 
@@ -209,3 +228,5 @@ Some *tunable* values are named constants in code, not config keys:
 - **The infra retry count is `len(infra_backoff_s)`**, not a separate key: one list cannot disagree with itself. Rejected: a count plus a list, which needed a cross-check and allowed unused values.
 - **CLI overrides go through the same validation** as the file: they are applied to the raw data before the models are built.
 - **Every starting value is a config key or a named constant**, never inline ([architecture.md](architecture.md#design-decisions)).
+- **Stub rooms are tracked TOML files in the package (`dispatcher/stub_rooms/`), selected by `stub.room` or `--room`.** A named world is repeatable across runs and config folders, and the run log records which one was used; adding one is a data change. They are found relative to the package, so no path key is needed. The resolved objects are written into `stub.objects`, so the stub, the skills (`GO2_STUB_OBJECTS`) and the log see one world. Rejected: rooms under the base dir (each config folder would need its own copy); a room merged with `stub.objects` (the logged world would be harder to read and the room name alone would no longer describe it).
+- **`stub.room` and a non-empty `stub.objects` are mutually exclusive; `--room` replaces the config's world.** Both set is ambiguous, so it is an error. The flag also clears `stub.objects`, like `--fault` replaces `stub.faults`, so `go2 --room NAME` works with any config, including one that lists objects. An explicit `objects = {}` next to `room` is accepted, so `config.example.toml` can show both keys.

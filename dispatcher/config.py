@@ -34,6 +34,7 @@ else:  # pragma: no cover - exercised only on 3.10
     import tomli as tomllib
 
 DEFAULT_CONFIG_PATH = Path("config.toml")
+STUB_ROOMS_DIR = Path(__file__).parent / "stub_rooms"  # tracked stub worlds, one TOML per room (docs/configuration.md)
 ENV_FILE_NAME = ".env"
 Provider = Literal["anthropic", "openrouter"]
 # secrets read from .env (docs/configuration.md)
@@ -111,21 +112,59 @@ class FaultConfig(_Section):
     kind: FaultKind
 
 
+def _check_objects(v: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    for name, spec in v.items():
+        if name not in COCO_CLASSES:
+            raise ValueError(f"'{name}' is not a COCO class")
+        parse_objects({name: spec})  # the stub's own rules; its ValueError names the class
+    return v
+
+
+class StubRoom(_Section):
+    """One file in ``dispatcher/stub_rooms/``: a named stub world (docs/configuration.md)."""
+
+    description: StrictStr
+    objects: dict[str, dict[str, Any]]
+
+    @field_validator("objects")
+    @classmethod
+    def _check_objects(cls, v: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        return _check_objects(v)
+
+
+def stub_room_names() -> list[str]:
+    return sorted(p.stem for p in STUB_ROOMS_DIR.glob("*.toml"))
+
+
+def load_stub_room(name: str) -> StubRoom:
+    """Read and validate a tracked room; raises ValueError naming the available rooms or the bad file."""
+    names = stub_room_names()
+    if name not in names:
+        raise ValueError(f"unknown room '{name}'; available: {', '.join(names)}")
+    path = STUB_ROOMS_DIR / f"{name}.toml"
+    try:
+        with path.open("rb") as f:
+            data = tomllib.load(f)
+    except (tomllib.TOMLDecodeError, OSError) as e:
+        raise ValueError(f"room file {path}: {e}") from None
+    try:
+        return StubRoom.model_validate(data)
+    except ValidationError as e:
+        raise ValueError(f"room file {path}: {_format_validation_error(e)}") from None
+
+
 class StubConfig(_Section):
     time_scale: FiniteFloat = Field(default=DEFAULT_TIME_SCALE, gt=0)
     initial_posture: StubPosture = DEFAULT_POSTURE
     state_file: Path = Path(DEFAULT_STATE_FILE)
+    room: StrictStr = ""  # a tracked room fills objects; exclusive with objects
     objects: dict[str, dict[str, Any]] = {}  # world frame, metres (services/robot/docs/service.md)
     faults: list[FaultConfig] = []
 
     @field_validator("objects")
     @classmethod
     def _check_objects(cls, v: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-        for name, spec in v.items():
-            if name not in COCO_CLASSES:
-                raise ValueError(f"'{name}' is not a COCO class")
-            parse_objects({name: spec})  # the stub's own rules; its ValueError names the class
-        return v
+        return _check_objects(v)
 
     @field_validator("faults")
     @classmethod
@@ -134,6 +173,14 @@ class StubConfig(_Section):
         if len(steps) != len(set(steps)):
             raise ValueError("fault steps must be unique")
         return v
+
+    @model_validator(mode="after")
+    def _resolve_room(self) -> StubConfig:
+        if self.room:
+            if self.objects:
+                raise ValueError("stub.room and stub.objects are mutually exclusive")
+            self.objects = load_stub_room(self.room).objects  # logged resolved in task_start.config
+        return self
 
     def fault_at(self, index: int) -> FaultKind | None:
         """Fault configured for the dispatched step ``index``, if any (empty under the real backend)."""
@@ -178,6 +225,8 @@ class Config(_Section):
                 raise ValueError('robot.network_interface is required when robot.backend = "real"')
             if self.stub.faults:
                 raise ValueError('stub.faults must be empty when robot.backend = "real"')
+            if self.stub.room:
+                raise ValueError('stub.room must be empty when robot.backend = "real"')
         return self
 
 
