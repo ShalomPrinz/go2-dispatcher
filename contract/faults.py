@@ -16,7 +16,6 @@ RobotFault = Literal["service_hang", "service_crash", "stop_error", "rejected", 
 FaultKind = Literal[SkillFault, RobotFault]
 SKILL_FAULTS: tuple[SkillFault, ...] = get_args(SkillFault)
 ROBOT_FAULTS: tuple[RobotFault, ...] = get_args(RobotFault)
-FAULT_KINDS: tuple[FaultKind, ...] = get_args(FaultKind)
 
 STUB_ERR_INJECTED = 99  # the SDK return code of an injected error or stop_error
 CRASH_EXIT_CODE = 139  # the exit code of a crashed skill or robot service
