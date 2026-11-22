@@ -223,3 +223,31 @@ def test_every_indexed_doc_has_one_kind_of_writer() -> None:
     for doc in sorted(docs | set(MAIN_ONLY)):
         writers = [a for a, ps in scopes.items() if ownership.covers(ps, doc)]
         assert bool(writers) != (doc in MAIN_ONLY), (doc, writers)
+
+
+def edit_text(path: str, cwd: Path, **tool_input: str) -> dict[str, object]:
+    return {"session_id": SESSION, "cwd": str(cwd), "tool_input": {"file_path": path} | tool_input}
+
+
+def test_real_backend_blocked_in_toml_and_env_allowed_otherwise(repo: Path, tmpdir_env: Path) -> None:
+    cases = [
+        (edit_text("config.toml", repo, old_string="x", new_string='[robot]\nbackend = "real"'), True),
+        (edit_text("config.toml", repo, old_string="x", new_string="backend='real'"), True),
+        (edit_text("config.toml", repo, content='robot = { backend="real" }'), True),
+        (edit_text("run.sh", repo, content="GO2_BACKEND=real uv run go2"), True),
+        (edit_text("config.toml", repo, new_string='backend = "stub"'), False),
+        (edit_text("docs/safety.md", repo, new_string='`robot.backend = "real"` and GO2_BACKEND=real'), False),
+        (edit_text("notes.py", repo, content='backend = "real"'), False),
+    ]
+    for payload, blocked in cases:
+        reason = decision("real_backend.py", payload, tmpdir_env)
+        assert (reason != "allow") == blocked, payload
+        if blocked:
+            assert "docs/safety.md" in reason
+    notebook = {
+        "session_id": SESSION,
+        "cwd": str(repo),
+        "tool_input": {"notebook_path": "n.ipynb", "new_source": "GO2_BACKEND=real"},
+    }
+    assert decision("real_backend.py", notebook, tmpdir_env) != "allow"
+    assert decision("real_backend.py", "not json", tmpdir_env) == "allow"
