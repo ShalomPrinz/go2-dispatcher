@@ -11,6 +11,7 @@ from contract.manifest import (
     BODY_MAX_CHARS,
     SECTION_HEADINGS,
     Expectation,
+    PositionDelta,
     SkillFileError,
     YawDelta,
     parse_skill_file,
@@ -40,6 +41,8 @@ ANGLE = (
     "  d:\n    type: enum\n    values: [left, right]\n    description: D.\n"
 )
 
+METRES = "params:\n  m:\n    type: number\n    unit: metres\n    description: M.\n"
+
 
 def test_expect_and_requires_parse(tmp_path):
     fm = (
@@ -56,6 +59,13 @@ def test_expect_and_requires_parse(tmp_path):
     )
     bare = parse_skill_file(write(tmp_path, ""))
     assert bare.expect is None and bare.requires is None  # absent: unverified, no precondition
+
+
+def test_position_delta_parses(tmp_path):
+    fm = METRES + "expect: {position_delta: {param: m, tolerance_m: 0.15}}\n"
+    assert parse_skill_file(write(tmp_path, fm)).expect == Expectation(
+        position_delta=PositionDelta(param="m", tolerance_m=0.15)
+    )
 
 
 def test_capability_declarations(tmp_path):
@@ -89,6 +99,14 @@ def test_capability_declaration_rejects_false_and_null(tmp_path, key, value, mat
             ANGLE.replace("right", "up") + "expect: {yaw_delta: {param: a, direction_param: d, tolerance_deg: 5}}\n",
             "'d' is not an enum",
         ),
+        (METRES + "expect: {position_delta: {param: m, tolerance_m: 0}}\n", "tolerance_m"),
+        (METRES + "expect: {position_delta: {param: m, tolerance_m: 0.1, direction: x}}\n", "unknown key"),
+        (METRES + "expect: {position_delta: {param: m}}\n", "tolerance_m"),
+        (
+            ANGLE + "expect: {position_delta: {param: a, tolerance_m: 0.1}}\n",
+            "'a' is not a number param with unit metres",
+        ),
+        (METRES + "expect: {position_delta: {param: x, tolerance_m: 0.1}}\n", "'x' is not a number"),
         ("requires: {posture: []}\n", "non-empty"),
         ("requires: {posture: [standing, standing]}\n", "unique"),
         ("requires: {posture: [[standing]]}\n", "must be strings"),

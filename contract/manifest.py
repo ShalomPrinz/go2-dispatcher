@@ -118,6 +118,14 @@ class YawDelta(_Strict):
     tolerance_deg: float = Field(gt=0, allow_inf_nan=False)
 
 
+class PositionDelta(_Strict):
+    """The planar (x, y) distance between the step's before and after position is within ``tolerance_m`` of
+    ``param`` in metres; direction is not checked."""
+
+    param: Name
+    tolerance_m: float = Field(gt=0, allow_inf_nan=False)
+
+
 class Expectation(_Strict):
     """Goal expectation for a step; every key given must hold (contract/docs/contract.md).
 
@@ -126,9 +134,10 @@ class Expectation(_Strict):
     posture: Literal["standing", "sitting"] | None = None
     mode: int | None = Field(default=None, ge=0)
     yaw_delta: YawDelta | None = None
+    position_delta: PositionDelta | None = None
     self_reported: Literal[True] | None = None
 
-    @field_validator("posture", "mode", "yaw_delta", "self_reported", mode="before")
+    @field_validator("posture", "mode", "yaw_delta", "position_delta", "self_reported", mode="before")
     @classmethod
     def _no_null(cls, v: Any, info: ValidationInfo) -> Any:
         if v is None:
@@ -139,7 +148,7 @@ class Expectation(_Strict):
     def _check(self) -> Expectation:
         keys = self.model_fields_set
         if not keys:
-            raise ValueError("expect needs at least one of posture, mode, yaw_delta, self_reported")
+            raise ValueError("expect needs at least one of posture, mode, yaw_delta, position_delta, self_reported")
         if self.self_reported and len(keys) > 1:
             raise ValueError("self_reported must be the only key")
         return self
@@ -201,6 +210,17 @@ class SkillFrontmatter(_Strict):
             raise ValueError(
                 f"expect.yaw_delta.direction_param '{yd.direction_param}' is not an enum param with values in {signs}"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _position_params(self) -> SkillFrontmatter:
+        # the position delta names a number param in metres
+        if self.expect is None or self.expect.position_delta is None:
+            return self
+        pd = self.expect.position_delta
+        spec = self.params.get(pd.param)
+        if spec is None or spec.type != "number" or spec.unit != "metres":
+            raise ValueError(f"expect.position_delta.param '{pd.param}' is not a number param with unit metres")
         return self
 
 
