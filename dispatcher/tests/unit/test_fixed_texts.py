@@ -84,6 +84,8 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
     "STEP_REASON_FAULTS": {"faults": "the robot fell"},
     "STEP_REASON_WITH_FAULTS": {"reason": "timed out", "faults": "the robot fell"},
     "VERIFICATION_FAILED_DETAIL": {"reasons": "the robot fell"},
+    "POSITION_DELTA_MISSED": {"moved": 0.42, "expected": 1.0},
+    "YAW_DELTA_MISSED": {"turned": 61, "expected": 90},
     "PROGRESS_PLAN_MESSAGE": {"message": "Turning first."},
     "PROGRESS_PLAN_STEP": {"i": 1, "call": "turn(direction=left, angle_deg=90)"},
     "PROGRESS_PLAN_DONE": {"message": "Turned left."},

@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from . import prompts
 from .llm.surface import PromptSurface
-from .models import ObstacleDistances, ReturnReason, RobotState, StepResult, TaskSummary
+from .models import GoalMiss, ObstacleDistances, ReturnReason, RobotState, StepResult, TaskSummary
 from .planning.bounds import cut_message
 from .planning.budget import MotionBudget
 from .planning.plan import PlanStep
@@ -87,12 +87,20 @@ def _failure_text(sr: StepResult) -> str:
     return f"{sr.outcome}: {msg}" if msg else sr.outcome
 
 
+def goal_miss_text(miss: GoalMiss) -> str:
+    """A failed measured goal key as the model reads it: measured against expected."""
+    if miss.key == "position_delta":
+        return prompts.POSITION_DELTA_MISSED.format(moved=miss.measured, expected=miss.expected)
+    return prompts.YAW_DELTA_MISSED.format(turned=round(miss.measured), expected=round(miss.expected))
+
+
 def fault_note(sr: StepResult) -> str | None:
-    """What a step line adds after its outcome: for a ``failed`` verdict, the faults or the missed goal; for a
-    step with no verdict, the detected faults only; else None."""
+    """What a step line adds after its outcome: for a ``failed`` verdict, the faults, else the measured misses,
+    else the missed goal; for a step with no verdict, the detected faults only; else None."""
     faults = ", ".join(prompts.FAULT_TEXTS[f] for f in sr.faults)
     if sr.verification == "failed":
-        return prompts.VERIFICATION_FAILED_DETAIL.format(reasons=faults or prompts.GOAL_NOT_REACHED)
+        misses = ", ".join(goal_miss_text(m) for m in sr.goal_misses)
+        return prompts.VERIFICATION_FAILED_DETAIL.format(reasons=faults or misses or prompts.GOAL_NOT_REACHED)
     return faults or None
 
 

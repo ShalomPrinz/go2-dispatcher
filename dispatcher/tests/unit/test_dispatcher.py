@@ -15,7 +15,7 @@ from dispatcher.context import build_prompt_surface
 from dispatcher.dispatcher import Dispatcher
 from dispatcher.execution.process import STDERR_TAIL_CHARS
 from dispatcher.llm.client import InfraRetry, LLMInterrupted, LLMUnavailable
-from dispatcher.models import BusyError, ExecOutcome, ObstacleDistances, Posture, StopCause
+from dispatcher.models import BusyError, ExecOutcome, ObstacleDistances, Posture, RobotState, StopCause
 from dispatcher.planning.plan import Plan, PlanStep
 from dispatcher.registry import Registry
 from dispatcher.runlog.events import TaskEnd
@@ -192,6 +192,21 @@ def test_failed_verdict_abandons_rest_and_replans(tmp_path, registry):
     assert "1. sit() -> ok; verification failed: the step did not reach its goal" in user
     assert "2. walk(direction=forward, distance_m=0.5) [abandoned]" in user
     assert "failed at step 1 (sit): verification failed. This is failure 1 of 3." in user
+
+
+def test_failed_walk_records_and_shows_the_distance_moved(tmp_path, registry):
+    moved = exec_result(posture="standing")
+    assert moved.process is not None and moved.response is not None
+    at = [RobotState(t=0.0, backend="stub", posture="standing", position=[x, 0.0, 0.3]) for x in (0.0, 0.42)]
+    sampled = {"state_before": at[0], "state_after": at[1]}
+    process = moved.process.model_copy(update={"response": replace(moved.response, **sampled)})
+    moved = moved.model_copy(update={"process": process})
+    r = Rig(tmp_path, registry, [plan(walk(1.0)), done()], [moved])
+    o = r.run()
+    assert [(s.outcome, s.verification) for s in o.steps] == [("ok", "failed")]
+    [rec] = records(o, "step_result")
+    assert rec["goal_misses"] == [{"key": "position_delta", "measured": pytest.approx(0.42), "expected": 1.0}]
+    assert "1. walk(direction=forward, distance_m=1) -> ok; verification failed: moved 0.42 m of 1.00 m" in r.user(1)
 
 
 def test_failed_verdicts_exhaust_the_failure_budget(tmp_path, registry):

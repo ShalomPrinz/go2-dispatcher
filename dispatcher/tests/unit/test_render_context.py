@@ -21,6 +21,7 @@ from dispatcher.context import (
     schema_retry_message,
 )
 from dispatcher.models import (
+    GoalMiss,
     ObstacleDistances,
     ProcessRun,
     RobotState,
@@ -170,6 +171,24 @@ def test_ok_observations_only_context_keys(registry):
     walk = ok_step(1, "walk", {"direction": "forward", "distance_m": 1.0}, observations={"duration_s": 2.0})
     assert render_step(walk, registry, numbered=True) == "1. walk(direction=forward, distance_m=1) -> ok"
     assert render_step(walk, registry, numbered=False) == "walk(direction=forward, distance_m=1) -> ok"
+
+
+def test_a_measured_goal_miss_shows_measured_against_expected(registry):
+    walk = ok_step(1, "walk", {"direction": "forward", "distance_m": 1.0}).model_copy(
+        update={
+            "verification": "failed",
+            "goal_misses": [GoalMiss(key="position_delta", measured=0.4213, expected=1.0)],
+        }
+    )
+    assert render_step(walk, registry, numbered=True) == (
+        "1. walk(direction=forward, distance_m=1) -> ok; verification failed: moved 0.42 m of 1.00 m"
+    )
+    turn = ok_step(2, "turn", {"direction": "right", "angle_deg": 90}).model_copy(
+        update={"verification": "failed", "goal_misses": [GoalMiss(key="yaw_delta", measured=-29.6, expected=90)]}
+    )
+    assert render_step(turn, registry, numbered=False).endswith("; verification failed: turned -30 deg of 90 deg")
+    fell = turn.model_copy(update={"faults": ["fallen"]})  # faults take precedence
+    assert render_step(fell, registry, numbered=False).endswith("; verification failed: the robot fell")
 
 
 def test_long_error_cut_to_200(registry):

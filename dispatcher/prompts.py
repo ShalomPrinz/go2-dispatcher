@@ -66,6 +66,8 @@ __all__ = [
     "VERIFICATION_FAILED",
     "VERIFICATION_FAILED_DETAIL",
     "GOAL_NOT_REACHED",
+    "POSITION_DELTA_MISSED",
+    "YAW_DELTA_MISSED",
     "FAULT_TEXTS",
 ]
 
@@ -220,7 +222,9 @@ NOT_DISPATCHED_PREFIX = "- rejected before running: "
 # A failed verdict and detected faults, as the model reads them (dispatcher/docs/loop-and-context.md)
 VERIFICATION_FAILED = "verification failed"  # the failure notice's {outcome} for an ok step
 VERIFICATION_FAILED_DETAIL = "verification failed: {reasons}"
-GOAL_NOT_REACHED = "the step did not reach its goal"  # no fault: the goal check failed
+GOAL_NOT_REACHED = "the step did not reach its goal"  # no fault: an unmeasured goal key failed
+POSITION_DELTA_MISSED = "moved {moved:.2f} m of {expected:.2f} m"  # no fault: the distance check failed
+YAW_DELTA_MISSED = "turned {turned:d} deg of {expected:d} deg"  # no fault: the yaw check failed; whole degrees
 FAULT_TEXTS: dict[str, str] = {
     "fallen": "the robot fell",
     "fault_mode": "the robot is in a fault mode",

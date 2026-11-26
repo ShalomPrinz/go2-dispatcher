@@ -156,6 +156,15 @@ Verdict = Literal["verified", "failed", "unverified", "unavailable"]
 Fault = Literal["fallen", "fault_mode", "command_rejected"]
 
 
+class GoalMiss(Model):
+    """A measured goal key that failed its check: what was measured against what was expected
+    (dispatcher/docs/loop-and-context.md)."""
+
+    key: Literal["position_delta", "yaw_delta"]
+    measured: float  # metres moved; or degrees turned in the requested direction, negative the other way
+    expected: float  # the step's param: metres, or degrees (unsigned)
+
+
 class ProcessRun(Model):
     """What one skill process left behind: its reply, exit code, pid and stderr tail (contract/docs/contract.md)."""
 
@@ -203,6 +212,7 @@ _STEP_RESULT_KEYS = (
     "stderr_tail",
     "verification",
     "faults",
+    "goal_misses",
 )
 
 
@@ -216,6 +226,7 @@ class StepResult(Model):
     process: ProcessRun | None = None  # None if no skill process ran (rejected, or never started)
     verification: Verdict | None = None  # None: not dispatched, or the outcome is not ok (loop-and-context.md)
     faults: list[Fault] = []  # faults detected in the step's response; on an ok step any forces "failed"
+    goal_misses: list[GoalMiss] = []  # measured keys that failed the goal check; empty unless that set "failed"
 
     @model_serializer(mode="wrap")
     def _flatten_process(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:

@@ -603,6 +603,7 @@ class Dispatcher:
             process=ex.process,
             verification=check.verdict,
             faults=check.faults,
+            goal_misses=check.misses,
         )
         self._record(t, sr, ex.stop_move)
 

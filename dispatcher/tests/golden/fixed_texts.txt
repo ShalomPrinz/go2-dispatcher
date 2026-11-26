@@ -404,6 +404,12 @@ verification failed: the robot fell
 === GOAL_NOT_REACHED ===
 the step did not reach its goal
 
+=== POSITION_DELTA_MISSED ===
+moved 0.42 m of 1.00 m
+
+=== YAW_DELTA_MISSED ===
+turned 61 deg of 90 deg
+
 === SERVICE_LOST_STOP_CONFIRMED ===
 the fallback stop was confirmed
 

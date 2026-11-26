@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from dispatcher import prompts
 from dispatcher.app import build_executor
 from dispatcher.context import build_prompt_surface
 from dispatcher.dispatcher import Dispatcher
@@ -265,16 +264,16 @@ def test_precondition_ends_the_task_before_dispatch(tmp_path, registry):
 
 
 @pytest.mark.parametrize(
-    ("step", "kind", "outcome", "verdict", "faults"),
+    ("step", "kind", "outcome", "verdict", "faults", "reasons"),
     [
-        (TURN, "fallen", "ok", "failed", ["fallen", "fault_mode"]),
-        (TURN, "stuck", "ok", "failed", []),
-        (WALK, "stuck", "ok", "failed", []),
-        (TURN, "rejected", "error", None, ["command_rejected"]),  # a failed step gets fault detection only
+        (TURN, "fallen", "ok", "failed", ["fallen", "fault_mode"], "the robot fell, the robot is in a fault mode"),
+        (TURN, "stuck", "ok", "failed", [], "turned 0 deg of 90 deg"),
+        (WALK, "stuck", "ok", "failed", [], "moved 0.00 m of 1.00 m"),
+        (TURN, "rejected", "error", None, ["command_rejected"], "the robot rejected the command"),  # faults only
     ],
     ids=["fallen", "stuck_turn", "stuck_walk", "rejected"],
 )
-def test_robot_fault_fails_the_step_and_replans(tmp_path, registry, step, kind, outcome, verdict, faults):
+def test_robot_fault_fails_the_step_and_replans(tmp_path, registry, step, kind, outcome, verdict, faults, reasons):
     """A fault forces failed; a stuck turn or walk fails its expectation; either abandons the plan and replans."""
     items = [Plan(status="PLAN", steps=[step, DETECT]), Plan(status="DONE")]
     d, planner, _ = build(tmp_path, registry, items, stub={"faults": [{"step": 1, "kind": kind}]})
@@ -291,7 +290,6 @@ def test_robot_fault_fails_the_step_and_replans(tmp_path, registry, step, kind, 
     assert [r["return_reason"] for r in read_jsonl(o.log_path) if r["type"] == "llm_request"] == ["initial", "failure"]
     user = planner.calls[1]["user"]
     assert "2. detect_object(target=chair) [abandoned]" in user
-    reasons = ", ".join(prompts.FAULT_TEXTS[f] for f in faults) or prompts.GOAL_NOT_REACHED
     assert (f"; verification failed: {reasons}" if verdict else f"; {reasons}\n") in user
 
 

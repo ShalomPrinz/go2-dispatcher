@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
 from contract.manifest import Expectation, PositionDelta, YawDelta
 from contract.schema import SCHEMA_VERSION
-from dispatcher.models import Posture, RobotState, SkillError, SkillResponse
+from dispatcher.models import GoalMiss, Posture, RobotState, SkillError, SkillResponse
 from dispatcher.planning.verification import verify
 
 TURN = Expectation(yaw_delta=YawDelta(param="angle_deg", direction_param="direction", tolerance_deg=10))
@@ -65,6 +67,20 @@ def test_walk_position_delta_is_planar_distance_in_any_direction():
     assert verify(WALK, one_m, no_odometry, ok=True).verdict == "unavailable"
 
 
+def test_a_failed_measured_key_carries_what_was_measured():
+    walk = verify(
+        WALK, {"distance_m": 1.0}, response(sample(xy=(0.0, 0.0)), sample(xy=(0.42, 0.0)), skill="walk"), ok=True
+    )
+    assert walk == ("failed", [], [GoalMiss(key="position_delta", measured=0.42, expected=1.0)])
+    right_90 = {"direction": "right", "angle_deg": 90}
+    short = verify(TURN, right_90, response(sample(10), sample(-51)), ok=True)  # 61 deg right
+    wrong_way = verify(TURN, right_90, response(sample(170), sample(-160)), ok=True)  # 30 deg left, across the seam
+    assert [m.measured for m in short.misses + wrong_way.misses] == [pytest.approx(61), pytest.approx(-30)]
+    assert verify(SIT, {}, response(after=sample()), ok=True) == ("failed", [], [])  # posture: no measurement
+    both = Expectation(posture="sitting", yaw_delta=TURN.yaw_delta)
+    assert [m.key for m in verify(both, right_90, response(sample(0), sample(0)), ok=True).misses] == ["yaw_delta"]
+
+
 def test_missing_state_is_never_verified():
     left_90 = {"direction": "left", "angle_deg": 90}
     assert verify(TURN, left_90, response(None, sample(90)), ok=True).verdict == "unavailable"  # no state_before
@@ -78,14 +94,14 @@ def test_missing_state_is_never_verified():
 
 def test_faults_override_the_goal_and_self_report_follows_status():
     fell = response(after=sample(posture="sitting", roll=math.pi / 2), skill="sit")
-    assert verify(SIT, {}, fell, ok=True) == ("failed", ["fallen"])  # the posture rule calls a fallen robot sitting
+    assert verify(SIT, {}, fell, ok=True) == ("failed", ["fallen"], [])  # the posture rule calls a fallen robot sitting
     seen = Expectation(self_reported=True)
     assert verify(seen, {}, response(after=sample(), skill="detect_object"), ok=True).verdict == "verified"
 
 
 def test_a_step_that_did_not_end_ok_gets_fault_detection_only():
     rejected = response(after=sample(posture="sitting", roll=math.pi / 2), error="sdk_error", skill="sit")
-    assert verify(SIT, {}, rejected, ok=False) == (None, ["command_rejected", "fallen"])
+    assert verify(SIT, {}, rejected, ok=False) == (None, ["command_rejected", "fallen"], [])
     camera = response(after=sample(), error="camera_unavailable", skill="detect_object")
-    assert verify(Expectation(self_reported=True), {}, camera, ok=False) == (None, [])
-    assert verify(TURN, {"direction": "left", "angle_deg": 90}, None, ok=False) == (None, [])  # killed
+    assert verify(Expectation(self_reported=True), {}, camera, ok=False) == (None, [], [])
+    assert verify(TURN, {"direction": "left", "angle_deg": 90}, None, ok=False) == (None, [], [])  # killed
