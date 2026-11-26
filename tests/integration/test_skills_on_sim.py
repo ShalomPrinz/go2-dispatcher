@@ -49,11 +49,21 @@ def run_move(vx: float, vy: float, vyaw: float, duration_s: float, target=None, 
     return job.reply
 
 
-def test_stub_walk_covers_its_distance(state):
-    params = {"distance_m": 2.55}
-    run_move(walk.VELOCITY_MPS, 0.0, 0.0, walk._motion_s(params), publish=False)
+def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
+    params, d = {"distance_m": 2.55}, 2.55
+    target = MoveTarget(distance_m=d, lead_s=walk.LEAD_S)
+    tick_m = protocol.CMD_PERIOD_S * walk.VELOCITY_MPS
+    run_move(walk.VELOCITY_MPS, 0.0, 0.0, walk._motion_s(params), target, publish=False)  # no position: open loop
     pose = stub_state.read_state(state).pose
-    assert (pose.x, pose.y, pose.yaw) == pytest.approx((2.55, 0.0, 0.0))
+    assert (pose.x, pose.y, pose.yaw) == pytest.approx((d, 0.0, 0.0))
+    stub_state.reset("standing", state)
+    reply = run_move(walk.VELOCITY_MPS, 0.0, 0.0, walk._motion_s(params), target, publish=True)
+    assert reply["duration_s"] < walk._motion_s(params)  # stopped on the measured distance, before the cap
+    assert (
+        d - service.DISTANCE_STOP_MARGIN_M
+        <= reply["measured"]["distance_m"]
+        < d - service.DISTANCE_STOP_MARGIN_M + tick_m
+    )
 
 
 def test_stub_turn_covers_its_angle_open_and_closed_loop(state):

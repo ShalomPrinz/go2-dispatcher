@@ -80,6 +80,17 @@ def test_move_outcome_with_a_yaw_target(session, yaw_rad, extra):
 
 
 @pytest.mark.parametrize(
+    "distance_m, extra",
+    [(0.9612, {"closed_loop": True, "walked_m": 0.96}), (None, {"closed_loop": False, "walked_m": None})],
+    ids=["closed_loop", "fell_back"],
+)
+def test_move_outcome_with_a_distance_target(session, distance_m, extra):
+    session(MoveResult(4.4, 0, 0, distance_m=distance_m))
+    o = motion.move(motion.Velocity(0.3, 0, 0), 6.4, MoveTarget(distance_m=1.0, lead_s=1.1))
+    assert o.status == "ok" and o.observations == {"duration_s": 4.4, "sdk_ret": 0, **extra}
+
+
+@pytest.mark.parametrize(
     "error, code, message",
     [
         (Refused("no_lease", "no lease is armed"), "motion_rejected", "no_lease: no lease is armed"),

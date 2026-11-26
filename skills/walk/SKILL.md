@@ -14,6 +14,10 @@ params:
     default: 0.9
     unit: metres
     description: Distance to travel.
+expect:
+  position_delta:
+    param: distance_m
+    tolerance_m: 0.15
 requires:
   posture: [standing]
 moves: true
@@ -26,7 +30,7 @@ Moving the robot a set distance in a straight line without changing its heading.
 The robot is standing. Fails while sitting.
 
 ## Effect
-Moves forward, backward, or sideways at 0.3 m/s, then stops. Left and right are sideways steps; the heading does not change.
+Moves forward, backward, or sideways at 0.3 m/s until the measured position has changed by the given distance, then stops. Left and right are sideways steps; the heading does not change.
 
 ## Limits
-Open-loop: the robot moves for the time the distance should take; the distance actually covered is not measured.
+walked_m reports the distance measured at the stop, which may differ from distance_m by a few centimetres, or be smaller if the walk hit its time limit. If the position cannot be measured, the walk runs for the time the distance should take: closed_loop is false and walked_m is null.

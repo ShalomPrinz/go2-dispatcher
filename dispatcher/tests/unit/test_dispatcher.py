@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -218,8 +219,9 @@ def test_failed_step_gets_no_verdict_and_shows_only_a_detected_fault(tmp_path, r
 
 
 def test_unverified_and_unavailable_verdicts_do_not_escalate(tmp_path, registry):
+    no_expect = Registry({n: registry[n] for n in registry.names()} | {"walk": replace(registry["walk"], expect=None)})
     results = [exec_result(posture="standing"), exec_result(skill="turn", posture="standing")]  # turn: no yaw sample
-    r = Rig(tmp_path, registry, [plan(walk(), turn()), done()], results)
+    r = Rig(tmp_path, no_expect, [plan(walk(), turn()), done()], results)
     o = r.run()
     assert [s.verification for s in o.steps] == ["unverified", "unavailable"]
     assert (o.outcome, o.failures, reasons(o)) == ("DONE", 0, ["initial", "plan_complete"])

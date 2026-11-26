@@ -211,9 +211,9 @@ Some *tunable* values are named constants in code, not config keys:
 | Per-skill timeouts and settle waits (`TIMEOUT_S`, `SETTLE_S`) | Module constants used by `POLICY` in `skills/<skill>/skill.py` ([contract.md](../contract/docs/contract.md#policies)) |
 | Move-loop timeout rule and command period (`MOTION_BASE_S`, `MOTION_FACTOR`, `CMD_PERIOD_S`) | Module constants in `skills/runtime/motion.py` (`CMD_PERIOD_S` in `services/robot/protocol.py`), shared by `walk` and `turn` ([contract.md](../contract/docs/contract.md#policies)) |
 | Walking speed, yaw rate | `VELOCITY_MPS` in `walk.py`, `YAW_RATE_RPS` in `turn.py` |
-| Start-ramp lead time of walk, and of turn's open-loop fallback; the stub's dead time | `LINEAR_S`, `YAW_S` in `services/robot/ramp.py`, used as `LEAD_S` in `walk.py` and `turn.py` ([robot.md](../services/robot/docs/robot.md#motion)) |
-| Turn's time cap | `CAP_FACTOR`, `CAP_S` in `turn.py` ([robot.md](../services/robot/docs/robot.md#motion)) |
-| Yaw-target stop margin and state age limit | `YAW_STOP_MARGIN_RAD`, `MAX_STATE_AGE_S` in `services/robot/service.py` ([service.md](../services/robot/docs/service.md#robot-service)) |
+| Start-ramp lead time of the open-loop fallback of walk and turn; the stub's dead time | `LINEAR_S`, `YAW_S` in `services/robot/ramp.py`, used as `LEAD_S` in `walk.py` and `turn.py` ([robot.md](../services/robot/docs/robot.md#motion)) |
+| Walk's and turn's time caps | `CAP_FACTOR`, `CAP_S` in `walk.py` ([skills.md](../skills/docs/skills.md)) and `turn.py` ([robot.md](../services/robot/docs/robot.md#motion)) |
+| Yaw- and distance-target stop margins and state age limit | `YAW_STOP_MARGIN_RAD`, `DISTANCE_STOP_MARGIN_M`, `MAX_STATE_AGE_S` in `services/robot/service.py` ([service.md](../services/robot/docs/service.md#robot-service)) |
 | Posture thresholds | `POSTURE_SITTING_MAX_M`, `POSTURE_STANDING_MIN_M` in `services/robot/backends/real.py` ([robot.md](../services/robot/docs/robot.md#posture-rule)) |
 | Detector thresholds | `RealDetector` constants in `services/vision/detectors/real.py` ([vision.md](../services/vision/docs/vision.md#object-detection)) |
 | `StopMove` settle wait | `SETTLE_S` in `services/robot/stop_move.py` |

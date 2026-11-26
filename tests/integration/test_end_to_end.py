@@ -246,7 +246,7 @@ def test_service_gone_before_a_step_ends_the_task_without_a_restart(tmp_path, re
 
 
 def test_precondition_ends_the_task_before_dispatch(tmp_path, registry):
-    """walk has no expectation, sit is verified, and a walk while sitting is never dispatched."""
+    """walk and sit are verified, and a walk while sitting is never dispatched."""
     sit, walk = (
         PlanStep(skill="sit", params={}),
         PlanStep(skill="walk", params={"direction": "forward", "distance_m": 0.3}),
@@ -258,23 +258,25 @@ def test_precondition_ends_the_task_before_dispatch(tmp_path, registry):
         d.shutdown(0)
     assert o.outcome == "PRECONDITION_FAILED", o.message
     assert o.message == "Stopped: walk needs the robot to be standing, but its posture is sitting."
-    assert [(s.ref.skill, s.verification) for s in o.steps] == [("walk", "unverified"), ("sit", "verified")]
+    assert [(s.ref.skill, s.verification) for s in o.steps] == [("walk", "verified"), ("sit", "verified")]
     [rec] = [r for r in read_jsonl(o.log_path) if r["type"] == "precondition_failed"]
     assert (rec["ref"]["plan_step"], rec["requires"], rec["state"]["posture"]) == (3, ["standing"], "sitting")
     assert o.failures == 0 and o.final_posture == "sitting"
 
 
 @pytest.mark.parametrize(
-    ("kind", "outcome", "verdict", "faults"),
+    ("step", "kind", "outcome", "verdict", "faults"),
     [
-        ("fallen", "ok", "failed", ["fallen", "fault_mode"]),
-        ("stuck", "ok", "failed", []),
-        ("rejected", "error", None, ["command_rejected"]),  # a failed step gets fault detection only
+        (TURN, "fallen", "ok", "failed", ["fallen", "fault_mode"]),
+        (TURN, "stuck", "ok", "failed", []),
+        (WALK, "stuck", "ok", "failed", []),
+        (TURN, "rejected", "error", None, ["command_rejected"]),  # a failed step gets fault detection only
     ],
+    ids=["fallen", "stuck_turn", "stuck_walk", "rejected"],
 )
-def test_robot_fault_fails_the_step_and_replans(tmp_path, registry, kind, outcome, verdict, faults):
-    """A fault forces failed; a stuck turn fails its yaw expectation; either abandons the plan and replans."""
-    items = [Plan(status="PLAN", steps=[TURN, DETECT]), Plan(status="DONE")]
+def test_robot_fault_fails_the_step_and_replans(tmp_path, registry, step, kind, outcome, verdict, faults):
+    """A fault forces failed; a stuck turn or walk fails its expectation; either abandons the plan and replans."""
+    items = [Plan(status="PLAN", steps=[step, DETECT]), Plan(status="DONE")]
     d, planner, _ = build(tmp_path, registry, items, stub={"faults": [{"step": 1, "kind": kind}]})
     try:
         o = d.run_task("turn", source="test")

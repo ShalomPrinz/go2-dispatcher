@@ -20,7 +20,8 @@ from skills.walk import skill as walk
 
 def test_policy_resolves_constants_and_functions():
     p = {"direction": "forward", "distance_m": 1.5}
-    assert walk.POLICY.timeout_s(p) == 10.0 + 1.5 * (1.5 / walk.VELOCITY_MPS + walk.LEAD_S)
+    walk_s = 1.5 / walk.VELOCITY_MPS * walk.CAP_FACTOR + walk.CAP_S
+    assert walk.POLICY.timeout_s(p) == 10.0 + 1.5 * walk_s
     turn_s = math.radians(90) / turn.YAW_RATE_RPS * turn.CAP_FACTOR + turn.CAP_S
     assert turn.POLICY.timeout_s({"direction": "left", "angle_deg": 90}) == 10.0 + 1.5 * turn_s
     assert walk.POLICY.motion_cost(p) == MotionCost(distance_m=1.5)

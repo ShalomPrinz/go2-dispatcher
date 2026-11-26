@@ -184,9 +184,15 @@ print(json.dumps({"modules": names, "heavy": heavy, "out": buf.getvalue(),
 
 def test_walk_observations(svc):
     resp = run_ok("walk", {"direction": "backward", "distance_m": 0.3}, svc.arm())
-    assert resp.observations == {"direction": "backward", "distance_m": 0.3, "duration_s": 2.1, "sdk_ret": 0}
-    # the lead time is spent in the stub's dead time, so the pose covers exactly the distance
-    assert resp.state_after is not None and resp.state_after.position == pytest.approx([-0.3, 0.0, 0.32])
+    # stopped by the measured position, not the cap: 11 dead-time commands, then 9 of 0.03 m pass 0.3 m minus the margin
+    obs = {"direction": "backward", "distance_m": 0.3, "duration_s": 2.0, "sdk_ret": 0}
+    assert resp.observations == {**obs, "closed_loop": True, "walked_m": 0.27}
+    assert resp.state_after is not None and resp.state_after.position == pytest.approx([-0.27, 0.0, 0.32])
+
+
+def test_stuck_walk_runs_to_its_cap(svc):
+    resp = run_ok("walk", {"direction": "forward", "distance_m": 0.3}, svc.arm(fault="stuck"))
+    assert (resp.observations["duration_s"], resp.observations["walked_m"]) == (3.2, 0.0)
 
 
 def test_turn_observations(svc):

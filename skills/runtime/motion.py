@@ -48,13 +48,23 @@ def _refused(e: Refused | ServiceUnavailable, obs: dict, timing: dict) -> SkillO
     return SkillOutcome.error(code, message, observations=obs, timing=timing)
 
 
+def _measured(target: MoveTarget | None, result: protocol.MoveResult) -> dict:
+    if target is None:
+        return {}
+    if target.yaw_rad is not None:
+        yaw = result.yaw_rad
+        return {"closed_loop": yaw is not None, "turned_deg": None if yaw is None else round(math.degrees(abs(yaw)), 1)}
+    d = result.distance_m
+    return {"closed_loop": d is not None, "walked_m": None if d is None else round(d, 2)}
+
+
 def move(velocity: Velocity, duration_s: float, target: MoveTarget | None = None) -> SkillOutcome:
     """Ask the robot service to command ``velocity`` for ``duration_s`` at its CMD_PERIOD_S, then StopMove; with
     ``target``, the service stops once it is reached and ``duration_s`` is the cap.
 
     Observations: ``duration_s`` (Moves sent x period), ``sdk_ret`` (the failing Move's code, else the
-    StopMove's) and, with a target, ``closed_loop`` (False if the service fell back to open loop) and
-    ``turned_deg`` (the measured yaw change at the stop, unsigned degrees; None after a fallback)."""
+    StopMove's) and, with a target, ``closed_loop`` (False if the service fell back to open loop) and the measured
+    change at the stop, None after a fallback: ``turned_deg`` (yaw, unsigned degrees) or ``walked_m`` (metres)."""
     if faults.injected_error():
         obs = {"duration_s": 0.0, "sdk_ret": STUB_ERR_INJECTED}
         return SkillOutcome.error(
@@ -67,20 +77,14 @@ def move(velocity: Velocity, duration_s: float, target: MoveTarget | None = None
     except (Refused, ServiceUnavailable) as e:
         return _refused(e, {}, {"exec_ms": ms_since(t)})
     timing = {"exec_ms": ms_since(t)}
-    turned = {}
-    if target is not None:
-        yaw = result.yaw_rad
-        turned = {
-            "closed_loop": yaw is not None,
-            "turned_deg": None if yaw is None else round(math.degrees(abs(yaw)), 1),
-        }
+    measured = _measured(target, result)
     if result.move_ret != 0:
         msg = f"Move returned {result.move_ret}"
         if result.stop_ret != 0:
             msg += f"; StopMove returned {result.stop_ret}"
-        obs = {"duration_s": result.duration_s, "sdk_ret": result.move_ret, **turned}
+        obs = {"duration_s": result.duration_s, "sdk_ret": result.move_ret, **measured}
         return SkillOutcome.error(ErrorCode.SDK_ERROR, msg, observations=obs, timing=timing)
-    obs = {"duration_s": result.duration_s, "sdk_ret": result.stop_ret, **turned}
+    obs = {"duration_s": result.duration_s, "sdk_ret": result.stop_ret, **measured}
     if result.stop_ret != 0:
         return SkillOutcome.error(
             ErrorCode.SDK_ERROR, f"StopMove returned {result.stop_ret}", observations=obs, timing=timing
