@@ -274,8 +274,9 @@ def test_detect_follows_the_pose(tmp_path):
         assert turned is not None and turned.imu_rpy == pytest.approx([0.0, 0.0, 1.6])  # 16 commands of 0.1 rad
         resp = run_ok("detect_object", {"target": "  Chair "}, env)
     obs = resp.observations
-    assert set(obs) == {"target", "object_found", "position", "closeness", "confidence"}
+    assert set(obs) == {"target", "object_found", "position", "distance_m", "confidence"}
     assert (obs["target"], obs["object_found"], obs["position"]) == ("chair", True, "center")
+    assert obs["distance_m"] == pytest.approx(0.9, abs=0.05)  # lens 0.3 m ahead of the body, chair 1.2 m ahead
 
 
 def test_detect_not_found_is_ok(tmp_path):

@@ -159,14 +159,14 @@ def test_ok_observations_only_context_keys(registry):
             "target": "chair",
             "object_found": True,
             "position": "left",
-            "closeness": "near",
+            "distance_m": 1.25,
             "confidence": 0.87,
             "bbox": [1, 2, 3, 4],
             "inference_ms": 120.5,
         },
     )
     assert render_step(sr, registry, numbered=True) == (
-        "4. detect_object(target=chair) -> ok: object_found=true, position=left, closeness=near, confidence=0.87"
+        "4. detect_object(target=chair) -> ok: object_found=true, position=left, distance_m=1.25, confidence=0.87"
     )
     walk = ok_step(1, "walk", {"direction": "forward", "distance_m": 1.0}, observations={"duration_s": 2.0})
     assert render_step(walk, registry, numbered=True) == "1. walk(direction=forward, distance_m=1) -> ok"

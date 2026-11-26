@@ -87,4 +87,4 @@ class RealDetector:
         if best is None:
             return DetectResult(found=False)
         conf, x1, y1, x2, y2 = best
-        return boxes.classify_box((x1 + x2) / 2.0 / width, (y2 - y1) / height, conf)
+        return boxes.classify_box((x1 + x2) / 2.0 / width, y2, height, conf)

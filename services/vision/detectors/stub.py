@@ -13,12 +13,11 @@ from services.vision.protocol import DetectResult
 
 DETECT_S = 0.5
 
-# Simulated front camera (services/vision/docs/vision.md): Unitree Go2 spec 1280x720, 120 deg FOV, taken as horizontal.
-CAMERA_WIDTH_PX = 1280  # (tunable)
-CAMERA_HEIGHT_PX = 720  # (tunable)
-CAMERA_HFOV_DEG = 120.0  # (tunable)
-CAMERA_OFFSET_M = 0.3  # camera ahead of the body centre (tunable)
-CAMERA_FOCAL_PX = CAMERA_WIDTH_PX / 2 / math.tan(math.radians(CAMERA_HFOV_DEG) / 2)  # square pixels
+# Simulated front camera (services/vision/docs/vision.md): the real camera model of services/vision/boxes.py.
+CAMERA_WIDTH_PX = 1920  # (tunable)
+CAMERA_HEIGHT_PX = 1080  # (tunable)
+CAMERA_OFFSET_M = 0.3  # lens ahead of the body centre (tunable)
+HFOV_RAD = 2 * math.atan(CAMERA_WIDTH_PX / 2 / boxes.F_PX)
 MIN_BOX_H = 0.02  # smaller boxes are not detected (tunable)
 CONFIDENCE_MIN = 0.6  # at box height 0 (tunable)
 CONFIDENCE_MAX = 0.95  # at box height 1 (tunable)
@@ -31,13 +30,18 @@ def project(pose: Pose, obj: WorldObject) -> DetectResult:
     dx, dy = obj.x - cam_x, obj.y - cam_y
     depth = dx * math.cos(pose.yaw) + dy * math.sin(pose.yaw)
     left = -dx * math.sin(pose.yaw) + dy * math.cos(pose.yaw)
-    if depth <= 0 or abs(math.atan2(left, depth)) > math.radians(CAMERA_HFOV_DEG) / 2:
+    if depth <= 0 or abs(math.atan2(left, depth)) > HFOV_RAD / 2:
         return DetectResult(found=False)
-    h_frac = min(1.0, CAMERA_FOCAL_PX * obj.height_m / depth / CAMERA_HEIGHT_PX)
+    y2 = boxes.bottom_row_px(depth, CAMERA_HEIGHT_PX)
+    top_angle = math.atan((boxes.CAM_HEIGHT_M - obj.height_m) / depth) - boxes.PITCH_RAD
+    y1 = max(0.0, boxes.CY_PX + boxes.F_PX * math.tan(top_angle))
+    h_frac = min(1.0, max(0.0, min(y2, CAMERA_HEIGHT_PX) - y1) / CAMERA_HEIGHT_PX)
     if h_frac < MIN_BOX_H:
         return DetectResult(found=False)
-    cx_frac = 0.5 - CAMERA_FOCAL_PX * (left / depth) / CAMERA_WIDTH_PX  # positive bearing (left) -> small x
-    return boxes.classify_box(cx_frac, h_frac, CONFIDENCE_MIN + (CONFIDENCE_MAX - CONFIDENCE_MIN) * h_frac)
+    cx_frac = 0.5 - boxes.F_PX * (left / depth) / CAMERA_WIDTH_PX  # positive bearing (left) -> small x
+    return boxes.classify_box(
+        cx_frac, y2, CAMERA_HEIGHT_PX, CONFIDENCE_MIN + (CONFIDENCE_MAX - CONFIDENCE_MIN) * h_frac
+    )
 
 
 class StubDetector:

@@ -46,7 +46,7 @@ class VisionUnavailable(DetectorError):
 class DetectResult:
     found: bool
     position: str | None = None
-    closeness: str | None = None
+    distance_m: float | None = None  # metres along the floor from the lens; null at or above the horizon
     confidence: float | None = None
 
 
@@ -90,12 +90,10 @@ def parse_reply(reply: dict) -> DetectResult:
             error = reply["error"]
             raise ServiceError(ErrorCode(error["code"]), str(error["message"]))
         result = DetectResult(**reply)
-        if result.found and not (
-            isinstance(result.position, str)
-            and isinstance(result.closeness, str)
-            and isinstance(result.confidence, (int, float))
-        ):
-            raise ValueError("a found result needs position, closeness and confidence")
+        if result.found and not (isinstance(result.position, str) and isinstance(result.confidence, (int, float))):
+            raise ValueError("a found result needs position and confidence")
+        if result.distance_m is not None and not isinstance(result.distance_m, (int, float)):
+            raise ValueError("distance_m must be a number or null")
         return result
     except (KeyError, TypeError, ValueError) as e:
         raise VisionUnavailable(f"malformed reply: {e}") from None
