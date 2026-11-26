@@ -74,25 +74,39 @@ def state_message(op: str, reading: Reading | None) -> dict:
     return message(op, state=asdict(reading.state), rx_mono=reading.rx_mono, link=reading.link)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class MoveTarget:
-    """A ``move``'s stop condition, read from the state each tick: the yaw change in radians, signed (CCW +).
-    ``lead_s``: the start-ramp time added when no fresh yaw is readable at the start and the move runs open loop."""
+    """A ``move``'s stop condition, read from the state each tick; exactly one of ``yaw_rad`` (the yaw change in
+    radians, signed, CCW +) and ``distance_m`` (the planar distance from the start position, > 0, direction not
+    checked) is set. ``lead_s``: the start-ramp time added when no fresh reading is available at the start and the
+    move runs open loop."""
 
-    yaw_rad: float
     lead_s: float
+    yaw_rad: float | None = None
+    distance_m: float | None = None
+
+    def __post_init__(self) -> None:
+        if (self.yaw_rad is None) == (self.distance_m is None):
+            raise ValueError("a MoveTarget sets exactly one of yaw_rad and distance_m")
+
+    def wire(self) -> dict[str, float]:
+        """The ``target`` object of a ``move`` request: ``lead_s`` and the one condition that is set."""
+        key, value = ("yaw_rad", self.yaw_rad) if self.yaw_rad is not None else ("distance_m", self.distance_m)
+        return {key: value, "lead_s": self.lead_s}  # pyright: ignore[reportReturnType]
 
 
 @dataclass(frozen=True)
 class MoveResult:
     """A finished ``move``: commanded seconds (Moves sent x period), the failing Move's code (0 if none failed),
-    the closing StopMove's code (None if it raised) and, with a target, the measured yaw change at the stop (None
-    when the move fell back to open loop)."""
+    the closing StopMove's code (None if it raised) and, with a target, the measured change at the stop: ``yaw_rad``
+    for a yaw target, ``distance_m`` (planar, from the start position) for a distance target; the other, and both
+    when the move fell back to open loop, are None."""
 
     duration_s: float
     move_ret: int
     stop_ret: int | None
     yaw_rad: float | None = None
+    distance_m: float | None = None
 
 
 @dataclass(frozen=True)

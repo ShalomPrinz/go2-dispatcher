@@ -21,7 +21,7 @@ from services.robot import protocol, state_store
 from services.robot import service as robot_service
 from services.robot.backends import NoArmHook
 from services.robot.client import ProtocolMismatch, Refused, RobotClient, ServiceUnavailable
-from services.robot.protocol import LinkEvent, StateReply
+from services.robot.protocol import LinkEvent, MoveTarget, StateReply
 from services.robot.state_store import StateStore
 from tests.helpers.fake_clock import Clock
 
@@ -375,6 +375,16 @@ def test_an_action_never_starts_after_a_stop_and_a_stop_during_it_is_resent():
     motion.halt("stop op")
     assert late.run(late)["error"]["code"] == protocol.ERR_ABORTED
     assert "StandDown" not in robot.calls
+
+
+def test_client_move_with_a_distance_target_returns_the_measured_distance(service):
+    """No fresh position in the store: the service falls back to open loop and the client reports no distance."""
+    path, _, _ = service
+    with RobotClient.connect(path, control=True) as control:
+        control.arm("t", 30.0)
+        with RobotClient.connect(path) as skill:
+            result = skill.move(0.3, 0.0, 0.0, 0.2, token="t", target=MoveTarget(distance_m=0.03, lead_s=0.0))
+        assert (result.distance_m, result.yaw_rad, result.stop_ret) == (None, None, 0)
 
 
 # --- the failed StopMove the disarm reports -----------------------------------------------

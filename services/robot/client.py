@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import asdict
 from multiprocessing.connection import Client
 from typing import TYPE_CHECKING, TypeGuard
 
@@ -230,29 +229,27 @@ class RobotClient:
         """Move at body-frame (vx, vy, vyaw) for ``duration_s``, then StopMove, in the service's motion loop; with
         ``target``, StopMove once it is reached, ``duration_s`` being the cap. Raises Refused (no lease, aborted,
         SDK exception) or ServiceUnavailable."""
-        fields = {"target": asdict(target)} if target is not None else {}
+        fields = {"target": target.wire()} if target is not None else {}
         request = message("move", token=token, vx=vx, vy=vy, vyaw=vyaw, duration_s=duration_s, **fields)
         reply = self._request(request, "move", duration_s + SPORT_CLIENT_TIMEOUT_S + REPLY_WAIT_S)
         duration, move_ret, stop_ret = reply.get("duration_s"), reply.get("move_ret"), reply.get("stop_ret")
         measured = reply.get("measured")
-        yaw = measured.get("yaw_rad") if isinstance(measured, dict) else None
+        key = None if target is None else "yaw_rad" if target.yaw_rad is not None else "distance_m"
+        value = measured.get(key) if isinstance(measured, dict) else None
         if (
             not isinstance(duration, (int, float))
             or not _is_int(move_ret)
             or not (stop_ret is None or _is_int(stop_ret))
             or (target is None) != (measured is None)
-            or (
-                measured is not None
-                and yaw is not None
-                and (isinstance(yaw, bool) or not isinstance(yaw, (int, float)))
-            )
+            or (value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))))
         ):
             raise ServiceUnavailable(f"malformed reply: {reply!r}")
         return MoveResult(
             duration_s=float(duration),
             move_ret=move_ret,
             stop_ret=stop_ret,
-            yaw_rad=None if yaw is None else float(yaw),
+            yaw_rad=float(value) if key == "yaw_rad" and value is not None else None,
+            distance_m=float(value) if key == "distance_m" and value is not None else None,
         )
 
     def action(self, name: str, *, token: str | None) -> int:

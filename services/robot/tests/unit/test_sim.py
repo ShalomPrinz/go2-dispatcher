@@ -208,6 +208,24 @@ def test_stuck_holds_the_pose_until_the_sequence_ends(state):
     assert stub_state.read_state(state).pose.x == pytest.approx(WALK_MPS * (3.0 - sim_backend.LINEAR_DEAD_S))
 
 
+def test_distance_target_stops_on_the_measured_planar_distance(state):
+    """Walking 1.0 m at 0.3 m/s: the 1.1 s start ramp moves nothing, then the stop comes at the first tick within
+    the margin of the goal, well before the cap."""
+    target = protocol.MoveTarget(distance_m=1.0, lead_s=sim_backend.LINEAR_DEAD_S)
+    reply = run_move(WALK_MPS, 0.0, 0.0, 8.0, target, publish=True)
+    tick_m = protocol.CMD_PERIOD_S * WALK_MPS
+    assert reply["duration_s"] < 8.0
+    assert 1.0 - service.DISTANCE_STOP_MARGIN_M <= reply["measured"]["distance_m"] < 1.0 + tick_m
+    assert stub_state.read_state(state).command is None
+
+
+def test_distance_target_under_stuck_runs_to_the_cap_with_a_short_distance(state):
+    target = protocol.MoveTarget(distance_m=1.0, lead_s=sim_backend.LINEAR_DEAD_S)
+    reply = run_move(WALK_MPS, 0.0, 0.0, 3.0, target, publish=True, fault="stuck")
+    assert (reply["move_ret"], reply["stop_ret"], reply["duration_s"]) == (0, 0, 3.0)
+    assert reply["measured"]["distance_m"] == pytest.approx(0.0, abs=0.01)
+
+
 def test_rejected_fails_every_move_after_the_first_with_the_sdk_code(state):
     reply = run_move(WALK_MPS, 0.0, 0.0, 3.0, publish=False, fault="rejected")
     assert (reply["move_ret"], reply["stop_ret"]) == (SDK_ERR_CLIENT_SEND, 0)  # the stop still goes through

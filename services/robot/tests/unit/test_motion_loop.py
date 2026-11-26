@@ -117,6 +117,27 @@ def test_yaw_target_finishes_on_time_when_yaw_goes_stale():
     assert (reply["duration_s"], reply["stop_ret"], reply["measured"]) == (1.1, 0, {"yaw_rad": None})
 
 
+def test_distance_target_without_position_at_the_start_runs_open_loop():
+    """No state: 1.0 m / 0.3 m/s + lead_s 1.1 s = 4.43 s, rounded to 44 periods, and no measured distance."""
+    client = FakeClient()
+    target = MoveTarget(distance_m=1.0, lead_s=1.1)
+    reply = run_job(client, lambda m: m.move(0.3, 0, 0, 10.0, target))
+    assert (reply["duration_s"], reply["stop_ret"], reply["measured"]) == (4.4, 0, {"distance_m": None})
+    assert client.calls == ["Move"] * 44 + ["StopMove"]
+
+
+def test_move_target_sets_exactly_one_condition_and_travels_as_such():
+    with pytest.raises(ValueError):
+        MoveTarget(lead_s=0.2)
+    with pytest.raises(ValueError):
+        MoveTarget(yaw_rad=1.0, distance_m=1.0, lead_s=0.2)
+    assert MoveTarget(distance_m=0.5, lead_s=1.1).wire() == {"distance_m": 0.5, "lead_s": 1.1}
+    assert service._target({"target": {"distance_m": 0.5, "lead_s": 1.1}}) == MoveTarget(distance_m=0.5, lead_s=1.1)
+    for bad in ({"lead_s": 0.2}, {"yaw_rad": 1.0, "distance_m": 1.0, "lead_s": 0.2}, {"distance_m": 0, "lead_s": 0.2}):
+        with pytest.raises(ValueError):
+            service._target({"target": bad})
+
+
 def test_action_returns_its_code():
     client = FakeClient(stand_down=3)
     assert run_job(client, lambda m: m.action("StandDown"))["ret"] == 3

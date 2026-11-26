@@ -35,6 +35,7 @@ EOF_POLL_S = 0.02  # how often a skill connection is checked for EOF while its p
 YAW_STOP_MARGIN_RAD = math.radians(
     3.0
 )  # a yaw target stops this early, for the coast (tunable, services/robot/docs/robot.md)
+DISTANCE_STOP_MARGIN_M = 0.04  # a distance target stops this early, for the coast (tunable, robot.md)
 MAX_STATE_AGE_S = 0.3  # a targeted move stops on older state (tunable, services/robot/docs/service.md)
 SOCKET_MODE = 0o600
 EXIT_CONFIG_ERROR = 2
@@ -107,6 +108,29 @@ class YawTracker:
         delta = math.remainder(yaw - self._last, math.tau)
         self.change += math.pi if delta == -math.pi else delta
         self._last = yaw
+        return self.change
+
+
+class PositionTracker:
+    """The planar distance from the first read, from ``position`` (x, y) in the store; ``change`` is that distance.
+    Raises NoState on a read."""
+
+    def __init__(self, store: StateStore) -> None:
+        self._store = store
+        self._x0, self._y0 = self._xy()
+        self.change = 0.0
+
+    def _xy(self) -> tuple[float, float]:
+        reading = self._store.read()
+        if reading is None or reading.state.position is None:
+            raise NoState("no state message with position")
+        if (reading.state.age_ms or 0.0) > MAX_STATE_AGE_S * 1000.0:
+            raise NoState(f"the latest state is {reading.state.age_ms:.0f} ms old")
+        return reading.state.position[0], reading.state.position[1]
+
+    def update(self) -> float:
+        x, y = self._xy()
+        self.change = math.hypot(x - self._x0, y - self._y0)
         return self.change
 
 
@@ -310,22 +334,31 @@ class Motion:
         target: protocol.MoveTarget | None,
     ) -> Callable[[Job], dict]:
         """The move primitive: Move every CMD_PERIOD_S for ``duration_s``, then StopMove. With ``target``,
-        ``duration_s`` is the cap: StopMove once the measured yaw change is within YAW_STOP_MARGIN_RAD of it; without
-        fresh yaw, finish open loop at |vyaw| (services/robot/docs/service.md)."""
+        ``duration_s`` is the cap: StopMove once the measured yaw change or planar distance is within its stop
+        margin of the goal; without a fresh reading, finish open loop at the commanded rate
+        (services/robot/docs/service.md)."""
         period = protocol.CMD_PERIOD_S
         cap = max(1, round(duration_s / period))
 
         def ticks(seconds: float) -> int:
             return round(max(0.0, seconds) / period)
 
+        if target is None:
+            goal = rate = margin = 0.0
+        elif target.yaw_rad is not None:
+            goal, rate, margin = abs(target.yaw_rad), abs(vyaw), YAW_STOP_MARGIN_RAD
+        else:
+            goal, rate, margin = target.distance_m or 0.0, math.hypot(vx, vy), DISTANCE_STOP_MARGIN_M
+
         def run(job: Job) -> dict:
-            sent, move_ret, limit, yaw = 0, 0, cap, None
+            sent, move_ret, limit = 0, 0, cap
+            tracker: YawTracker | PositionTracker | None = None
             if target is not None:
                 try:
-                    yaw = YawTracker(self._store)
+                    tracker = YawTracker(self._store) if target.yaw_rad is not None else PositionTracker(self._store)
                 except NoState as e:
                     print(f"robot service: open-loop move, {e}", file=sys.stderr, flush=True)
-                    limit = min(cap, max(1, ticks(abs(target.yaw_rad) / abs(vyaw) + target.lead_s)))
+                    limit = min(cap, max(1, ticks(goal / rate + target.lead_s)))
             while sent < limit:
                 with self._lock:
                     if job.abort.is_set():
@@ -336,19 +369,22 @@ class Motion:
                     break
                 sent += 1
                 self._wait(period, job.abort)
-                if target is None or yaw is None:
+                if tracker is None:
                     continue
                 try:
-                    if abs(yaw.update()) >= abs(target.yaw_rad) - YAW_STOP_MARGIN_RAD:
+                    if abs(tracker.update()) >= goal - margin:
                         break
-                except NoState as e:  # finish the rest on time; the robot is already turning
-                    print(f"robot service: open-loop move from {yaw.change:.3f} rad, {e}", file=sys.stderr, flush=True)
-                    limit = min(cap, sent + ticks((abs(target.yaw_rad) - abs(yaw.change)) / abs(vyaw)))
-                    yaw = None
+                except NoState as e:  # finish the rest on time; the robot is already moving
+                    print(f"robot service: open-loop move from {tracker.change:.3f}, {e}", file=sys.stderr, flush=True)
+                    limit = min(cap, sent + ticks((goal - abs(tracker.change)) / rate))
+                    tracker = None
             if job.abort.is_set():
                 return self._aborted(job)  # whoever ended the lease sent the StopMove
             stop_ret, _ = self.stop_move("move done" if move_ret == 0 else "Move failed")
-            measured = None if target is None else {"yaw_rad": None if yaw is None else round(yaw.change, 4)}
+            measured = None
+            if target is not None:
+                key = "yaw_rad" if target.yaw_rad is not None else "distance_m"
+                measured = {key: None if tracker is None else round(tracker.change, 4)}
             return protocol.message(
                 "move", duration_s=round(sent * period, 3), move_ret=move_ret, stop_ret=stop_ret, measured=measured
             )
@@ -426,9 +462,16 @@ def _target(request: dict) -> protocol.MoveTarget | None:
     target = request.get("target")
     if target is None:
         return None
-    if not isinstance(target, dict) or set(target) != {"yaw_rad", "lead_s"}:
-        raise ValueError(f"target must be an object with yaw_rad and lead_s, got {target!r}")
-    return protocol.MoveTarget(yaw_rad=_finite(target, "yaw_rad"), lead_s=_number(target, "lead_s"))
+    keys = set(target) if isinstance(target, dict) else set()
+    if keys not in ({"yaw_rad", "lead_s"}, {"distance_m", "lead_s"}):
+        raise ValueError(f"target must be an object with lead_s and one of yaw_rad and distance_m, got {target!r}")
+    lead_s = _number(target, "lead_s")
+    if "yaw_rad" in target:
+        return protocol.MoveTarget(yaw_rad=_finite(target, "yaw_rad"), lead_s=lead_s)
+    distance = _number(target, "distance_m")
+    if distance <= 0:
+        raise ValueError(f"distance_m must be > 0, got {distance!r}")
+    return protocol.MoveTarget(distance_m=distance, lead_s=lead_s)
 
 
 def _min_seq(request: dict) -> int | None:
@@ -507,8 +550,10 @@ def _handle(conn: wire.Conn, request: dict, store: StateStore, backend_name: str
     if op == "move":
         vx, vy, vyaw = (_finite(request, k) for k in ("vx", "vy", "vyaw"))
         duration_s, target = _timeout(request, "duration_s"), _target(request)
-        if target is not None and vyaw == 0:
+        if target is not None and target.yaw_rad is not None and vyaw == 0:
             raise ValueError("a yaw target needs a non-zero vyaw")
+        if target is not None and target.distance_m is not None and (vx, vy) == (0, 0):
+            raise ValueError("a distance target needs a non-zero vx or vy")
         run = motion.move(vx, vy, vyaw, duration_s, target)
         return run_primitive(conn, motion, request, run)
     if op == "action":
