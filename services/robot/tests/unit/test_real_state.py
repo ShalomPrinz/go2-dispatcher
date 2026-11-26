@@ -11,7 +11,13 @@ import pytest
 
 from contract.schema import ObstacleDistances
 from services.robot.backends import real
-from services.robot.backends.real import POSTURE_STANDING_MIN_M, RANGE_OBSTACLE_MAX_M, derive_posture
+from services.robot.backends.real import (
+    POSTURE_STANDING_MIN_M,
+    RANGE_INFO_MAX_M,
+    RANGE_INFO_STALE_S,
+    RangeInfoSource,
+    derive_posture,
+)
 
 
 def msg(**overrides):
@@ -24,7 +30,6 @@ def msg(**overrides):
         yaw_speed=0.0,
         imu_state=SimpleNamespace(rpy=[0.0, 0.0, 0.1]),
         foot_force=[10, 11, 12, 13],
-        range_obstacle=[0.8, 1.5, 2.0, 3.0],
         error_code=0,
     )
     fields.update(overrides)
@@ -48,23 +53,42 @@ class Value:
         self.value = v
 
 
+def range_info(*xyz, clock=None):
+    """A RangeInfoSource holding one point [x front, y left, z right]."""
+    source = RangeInfoSource(clock) if clock else RangeInfoSource()
+    source.put(SimpleNamespace(point=SimpleNamespace(x=xyz[0], y=xyz[1], z=xyz[2])))
+    return source
+
+
 def test_full_message_maps():
-    state = real.state_from_msg(msg())
+    state = real.state_from_msg(msg(), range_info(0.75, 0.4, Item(0.65)))
     assert (state.backend, state.posture) == ("real", "standing")
     assert state.position == [1.0, 2.0, 0.3]
     assert state.imu_rpy == [0.0, 0.0, 0.1]
     assert state.foot_force == [10.0, 11.0, 12.0, 13.0]
     assert (state.mode, state.error_code) == (1, 0)
-    assert state.obstacle_m == ObstacleDistances(front=0.8, back=1.5, left=2.0, right=3.0)
-    assert state.range_obstacle_raw == [0.8, 1.5, 2.0, 3.0]
+    assert state.obstacle_m == ObstacleDistances(front=0.75, left=0.4, right=0.65)  # back is never known
+    assert state.range_info_raw == [0.75, 0.4, 0.65]
 
 
-def test_range_obstacle_unknowns_are_none_and_raw_is_kept():
-    state = real.state_from_msg(msg(range_obstacle=[0.0, -1.0, math.nan, Item(RANGE_OBSTACLE_MAX_M + 1)]))
+def test_range_info_unknowns_are_none_and_raw_is_kept():
+    state = real.state_from_msg(msg(), range_info(0.0, math.nan, RANGE_INFO_MAX_M + 1))
     assert state.obstacle_m == ObstacleDistances()
-    assert state.range_obstacle_raw == [0.0, -1.0, None, RANGE_OBSTACLE_MAX_M + 1]  # NaN has no JSON form
-    short = real.state_from_msg(msg(range_obstacle=[1.0, 2.0]))
-    assert (short.obstacle_m, short.range_obstacle_raw) == (None, None)
+    assert state.range_info_raw == [0.0, None, RANGE_INFO_MAX_M + 1]  # NaN has no JSON form
+    assert real.state_from_msg(msg(), range_info(-1.0, 1.0, RANGE_INFO_MAX_M)).obstacle_m == ObstacleDistances(
+        left=1.0, right=RANGE_INFO_MAX_M
+    )
+
+
+def test_range_info_stale_or_missing_gives_null_everywhere():
+    now = [0.0]
+    source = range_info(0.5, 0.5, 0.5, clock=lambda: now[0])
+    assert real.state_from_msg(msg(), source).obstacle_m == ObstacleDistances(front=0.5, left=0.5, right=0.5)
+    now[0] = RANGE_INFO_STALE_S + 0.01
+    stale = real.state_from_msg(msg(), source)
+    assert (stale.obstacle_m, stale.range_info_raw) == (None, None)
+    for none in (real.state_from_msg(msg()), real.state_from_msg(msg(), RangeInfoSource())):
+        assert (none.obstacle_m, none.range_info_raw) == (None, None)
 
 
 def test_missing_attributes_are_none():

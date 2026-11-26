@@ -50,10 +50,10 @@ FALLEN_ROLL_RAD = math.pi / 2
 FALLEN_BODY_HEIGHT_M = 0.10
 MODE_FALLEN = 7  # damping in Unitree's sport mode list
 
-# Simulated range_obstacle (services/robot/docs/service.md): each object is a disc, rays leave the body centre.
+# Simulated range_info (services/robot/docs/service.md): each object is a disc, rays leave the body centre.
 OBSTACLE_RADIUS_M = 0.15  # (tunable)
 OBSTACLE_MAX_M = 5.0  # nothing hit within this range -> None (tunable)
-OBSTACLE_DIRECTIONS = {"front": 0.0, "back": math.pi, "left": math.pi / 2, "right": -math.pi / 2}  # body frame
+OBSTACLE_DIRECTIONS = {"front": 0.0, "left": math.pi / 2, "right": -math.pi / 2}  # body frame
 # Start ramp as dead time per axis (services/robot/docs/service.md): the robot's calibrated ramp, which LEAD_S covers.
 LINEAR_DEAD_S = ramp.LINEAR_S
 YAW_DEAD_S = ramp.YAW_S

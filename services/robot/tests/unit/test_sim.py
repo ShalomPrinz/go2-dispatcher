@@ -160,9 +160,11 @@ def test_obstacle_ray_cast_follows_the_pose(state, monkeypatch):
     assert turned == ObstacleDistances(right=turned.right)
 
 
-def test_obstacle_inside_a_disc_is_zero_in_every_direction(state, monkeypatch):
-    monkeypatch.setenv(STUB_OBJECTS, json.dumps({"chair": {"x": 0.1, "y": 0.0}}))  # centre behind the left/right axis
-    assert sim_backend.sample_state().obstacle_m == ObstacleDistances(front=0.0, back=0.0, left=0.0, right=0.0)
+def test_obstacle_inside_a_disc_is_zero_in_every_measured_direction(state, monkeypatch):
+    monkeypatch.setenv(STUB_OBJECTS, json.dumps({"chair": {"x": 0.1, "y": 0.0}}))
+    assert sim_backend.sample_state().obstacle_m == ObstacleDistances(
+        front=0.0, left=0.0, right=0.0
+    )  # back is never measured
 
 
 # --- state fields and robot faults (services/robot/docs/service.md#fault-injection) ------------------------------

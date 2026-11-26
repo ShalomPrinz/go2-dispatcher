@@ -74,8 +74,10 @@ class RobotState:
     imu_rpy: list[float] | None = None  # [roll, pitch, yaw] radians
     foot_force: list[float] | None = None  # 4 values
     error_code: int | None = None
-    obstacle_m: ObstacleDistances | None = None  # derived from range_obstacle_raw on the real backend
-    range_obstacle_raw: list[float | None] | None = None  # SportModeState.range_obstacle as received, 4 values
+    obstacle_m: ObstacleDistances | None = None  # derived from range_info_raw on the real backend
+    range_info_raw: list[float | None] | None = (
+        None  # `rt/utlidar/range_info` point as received, 3 values [x front, y left, z right]
+    )
     seq: int | None = None  # number of the state message read, counted by its reader from 1
     age_ms: float | None = None  # time from the message's arrival to the read
 
