@@ -6,7 +6,7 @@ import math
 from typing import Any, NamedTuple
 
 from contract.constants import YAW_SIGN
-from contract.manifest import Expectation, YawDelta
+from contract.manifest import Expectation, PositionDelta, YawDelta
 from contract.schema import ErrorCode, Posture, RobotState, SkillResponse
 
 from ..models import Fault, Verdict
@@ -55,6 +55,29 @@ def _yaw(yd: YawDelta, params: dict[str, Any], before: RobotState | None, after:
     return "verified" if abs(math.remainder(delta - expected, 360.0)) <= yd.tolerance_deg else "failed"
 
 
+def _position(pd: PositionDelta, params: dict[str, Any], before: RobotState | None, after: RobotState) -> Verdict:
+    if before is None or before.position is None or after.position is None:
+        return "unavailable"
+    moved = math.hypot(after.position[0] - before.position[0], after.position[1] - before.position[1])
+    return "verified" if abs(moved - params[pd.param]) <= pd.tolerance_m else "failed"
+
+
+def _goal_key(key: str, expect: Expectation, params: dict[str, Any], response: SkillResponse) -> Verdict:
+    after = response.state_after
+    assert after is not None
+    match key:
+        case "posture" if expect.posture is not None:
+            return _posture(expect.posture, after)
+        case "mode" if expect.mode is not None:
+            return "unavailable" if after.mode is None else "verified" if after.mode == expect.mode else "failed"
+        case "yaw_delta" if expect.yaw_delta is not None:
+            return _yaw(expect.yaw_delta, params, response.state_before, after)
+        case "position_delta" if expect.position_delta is not None:
+            return _position(expect.position_delta, params, response.state_before, after)
+        case _:  # a key this module does not measure is never passed as verified
+            return "unavailable"
+
+
 def check_goal(expect: Expectation | None, params: dict[str, Any], response: SkillResponse | None) -> Verdict:
     """Whether the step reached its declared goal (contract/docs/contract.md); every given key must hold."""
     if expect is None:
@@ -66,16 +89,10 @@ def check_goal(expect: Expectation | None, params: dict[str, Any], response: Ski
     after = response.state_after
     if after is None:
         return "unavailable"
-    checks: list[Verdict] = []
-    if expect.posture is not None:
-        checks.append(_posture(expect.posture, after))
-    if expect.mode is not None:
-        checks.append("unavailable" if after.mode is None else "verified" if after.mode == expect.mode else "failed")
-    if expect.yaw_delta is not None:
-        checks.append(_yaw(expect.yaw_delta, params, response.state_before, after))
+    checks = [_goal_key(key, expect, params, response) for key in sorted(expect.model_fields_set)]
     if "failed" in checks:
         return "failed"
-    return "unavailable" if "unavailable" in checks else "verified"
+    return "unavailable" if not checks or "unavailable" in checks else "verified"
 
 
 def verify(
