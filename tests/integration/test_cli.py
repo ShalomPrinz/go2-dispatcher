@@ -12,33 +12,15 @@ import time
 
 import pytest
 
-from dispatcher import app
-from dispatcher.app import build_executor
-from dispatcher.context import build_prompt_surface
-from dispatcher.dispatcher import Dispatcher
-from dispatcher.execution import stop_path
-from dispatcher.execution.process import UtilityRun
-from dispatcher.models import StopCause
 from dispatcher.registry import Registry
-from dispatcher.tests.helpers import (
-    BUILTIN_SKILLS_DIR,
-    FakeExecutor,
-    ScriptedPlanner,
-    exec_result,
-    make_config,
-    make_runlog,
-    stop_move_result,
-)
-from dispatcher.transports import cli as cli_module
+from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR
 from services.backend import stub_state
-from services.robot.protocol import STOP_MOVE
 from tests.helpers import REPO_ROOT
 
 pytestmark = pytest.mark.integration
 
 HELPERS_DIR = REPO_ROOT / "dispatcher" / "tests" / "helpers"
 TURN = {"skill": "turn", "params": {"direction": "left", "angle_deg": 90}}
-WALK = {"skill": "walk", "params": {"direction": "forward", "distance_m": 1.0}}
 PLAN_TURN = {"status": "PLAN", "steps": [TURN]}
 DONE = {"status": "DONE", "steps": [], "message": "Turned left."}
 ABORT = {"status": "ABORT", "steps": [], "message": "Cannot do that."}
@@ -131,100 +113,6 @@ def test_run_ask_prints_the_question(cfg_path):
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert proc.stderr.splitlines()[-2:][0] == "Question: Which chair?"
     assert proc.stderr.splitlines()[-1].startswith("ASKED · ")
-
-
-def test_batch(cfg_path, tmp_path):
-    tasks = tmp_path / "tasks.txt"
-    tasks.write_text("# comment\nturn left\n\nfly\n", encoding="utf-8")
-    proc = cli(cfg_path, "batch", str(tasks), script=[PLAN_TURN, DONE, ABORT])
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.splitlines() == ["Task 1: turn left", "", "Task 2: fly"]
-    ends = [ln for ln in proc.stderr.splitlines() if " · " in ln and "LLM call" in ln]
-    assert [e.split(" · ")[0] for e in ends] == ["DONE", "ABORTED"]
-
-
-def test_batch_stops_at_the_first_robot_service_lost(cfg_path, tmp_path):
-    tasks = tmp_path / "tasks.txt"
-    tasks.write_text("turn left\nwalk\nturn right\nsit\n", encoding="utf-8")
-    script = [PLAN_TURN, DONE, {"status": "PLAN", "steps": [TURN, WALK]}]  # no script for the lines after the loss
-    proc = cli(cfg_path, "--fault", "2:service_crash", "batch", str(tasks), script=script)
-    assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert proc.stdout.splitlines() == ["Task 1: turn left", "", "Task 2: walk"]
-    assert proc.stderr.splitlines()[-3:] == [
-        "Batch stopped at task 2: the robot service was lost.",
-        "Not run: task 3: turn right",
-        "Not run: task 4: sit",
-    ]
-
-
-@pytest.mark.parametrize(
-    ("failed", "outcome"),
-    [
-        (exec_result("timeout", stop_move=stop_move_result(StopCause.STEP_TIMEOUT, ok=False)), "STOP_FAILED"),
-        (
-            exec_result(
-                "interrupted",
-                interrupt_cause=StopCause.TASK_TIME_LIMIT,
-                stop_move=stop_move_result(StopCause.TASK_TIME_LIMIT, ok=False),
-            ),
-            "TIME_LIMIT_EXCEEDED",
-        ),
-    ],
-)
-def test_batch_stops_after_a_task_whose_stop_failed(tmp_path, monkeypatch, capsys, failed, outcome):
-    """In process: the stub's StopMove never fails, so a fake executor scripts the failed stop."""
-    tasks = tmp_path / "tasks.txt"
-    tasks.write_text("turn left\nwalk\nturn right\nsit\n", encoding="utf-8")
-    cfg = make_config(tmp_path)
-    registry = Registry.load(BUILTIN_SKILLS_DIR)
-    planner = ScriptedPlanner([PLAN_TURN, DONE, PLAN_TURN], build_prompt_surface(registry, cfg.loop.planning_horizon))
-    executor = FakeExecutor([exec_result(skill="turn"), failed])
-    dispatcher = Dispatcher(cfg, registry, planner, executor, runlog=make_runlog(cfg, planner))
-    monkeypatch.setattr(app, "build_dispatcher", lambda *_args, **_kwargs: dispatcher)
-    monkeypatch.setattr(cli_module._Runner, "install", lambda _self: None)  # no process-wide signal or atexit hooks
-    assert cli_module.cmd_batch(cfg, tasks) == 1
-    assert dispatcher.previous is not None and dispatcher.previous.outcome == outcome
-    captured = capsys.readouterr()
-    assert captured.out.splitlines() == ["Task 1: turn left", "", "Task 2: walk"]
-    assert captured.err.splitlines()[-3:] == [
-        "Batch stopped at task 2: the stop command to the robot failed.",
-        "Not run: task 3: turn right",
-        "Not run: task 4: sit",
-    ]
-
-
-def test_batch_stops_after_a_failed_service_stop_ending_a_walk(tmp_path, monkeypatch, capsys):
-    """In process, real executor: stop_error fails the service's own StopMove; the patched fallback fails too."""
-    real_utility = stop_path.run_utility
-    monkeypatch.setattr(
-        stop_path,
-        "run_utility",
-        lambda utility, env, cwd: (
-            UtilityRun(1, None, "StopMove failed") if utility is STOP_MOVE else real_utility(utility, env, cwd)
-        ),
-    )
-    tasks = tmp_path / "tasks.txt"
-    tasks.write_text("say hi\nwalk\nturn right\n", encoding="utf-8")
-    cfg = make_config(tmp_path, stub={"initial_posture": "standing", "faults": [{"step": 1, "kind": "stop_error"}]})
-    stub_state.reset(cfg.stub.initial_posture, cfg.stub.state_file)
-    registry = Registry.load(BUILTIN_SKILLS_DIR)
-    walk = {"skill": "walk", "params": {"direction": "forward", "distance_m": 0.1}}
-    script = [DONE, {"status": "PLAN", "steps": [walk, TURN]}]  # no further call after the failed stop
-    planner = ScriptedPlanner(script, build_prompt_surface(registry, cfg.loop.planning_horizon))
-    dispatcher = Dispatcher(cfg, registry, planner, build_executor(cfg), runlog=make_runlog(cfg, planner))
-    monkeypatch.setattr(app, "build_dispatcher", lambda *_args, **_kwargs: dispatcher)
-    monkeypatch.setattr(cli_module._Runner, "install", lambda _self: None)  # no process-wide signal or atexit hooks
-    try:
-        assert cli_module.cmd_batch(cfg, tasks) == 1
-    finally:
-        dispatcher.shutdown(0)
-    o = dispatcher.previous
-    assert o is not None and o.outcome == "STOP_FAILED" and len(planner.calls) == 2
-    assert o.last_step is not None and (o.last_step.ref.skill, o.last_step.outcome) == ("walk", "error")
-    assert capsys.readouterr().err.splitlines()[-2:] == [
-        "Batch stopped at task 2: the stop command to the robot failed.",
-        "Not run: task 3: turn right",
-    ]
 
 
 def test_fault_with_real_backend(cfg_path):

@@ -52,7 +52,7 @@ A service that crashes (EOF on the control connection) or hangs (no `pong` or `s
 2. **Stop first:** SIGKILL the service and the skill process group, then run the fallback `stop_move`.
 3. **End the task** `ROBOT_SERVICE_LOST`, with no further LLM call. The operator message says whether the fallback stop was confirmed, and a failed one adds the [StopMove warning](#stopmove-failure).
 
-The service stays down until the next task's fresh state read starts it; a failed start ends that next task `STATE_UNAVAILABLE` ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#robot-service-lost)). `go2 batch` stops at the first task that ends `ROBOT_SERVICE_LOST` ([running.md](running.md#output)). A loss while a stop, the time limit or shutdown is already ending the task only changes which path stops the robot.
+The service stays down until the next task's fresh state read starts it; a failed start ends that next task `STATE_UNAVAILABLE` ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#robot-service-lost)). A loss while a stop, the time limit or shutdown is already ending the task only changes which path stops the robot.
 
 Residual risk: between the crash and the fallback `StopMove` (detection up to about 1 s, plus the fallback's process start and DDS init) the robot has no stop command. The system assumes the worst case, that the Go2 keeps its last velocity until a `StopMove` arrives ([robot.md](../services/robot/docs/robot.md#working-assumptions)), although one observation speaks against it ([below](#between-kill-and-stopmove)).
 
@@ -60,7 +60,7 @@ Residual risk: between the crash and the fallback `StopMove` (detection up to ab
 
 If the service stop fails and the fallback `stop_move` process cannot be started, times out, exits without a valid response, or reports a non-zero SDK code, `stop_move_failed` is set on the task and the operator message ends with the warning above. The `stop_move` record holds the details ([run-log.md](../dispatcher/docs/run-log.md#stop_move)). There is no automatic retry; a person must stop the robot.
 
-A failed stop ends the task with no further LLM call within that task. A step whose stop failed while the service stays alive ends the task `STOP_FAILED`: a killed step, such as a step timeout, or a step after which the service reported a failed `StopMove` of its own and the fallback failed too. A step that a stop, the time limit or shutdown interrupted keeps its outcome, and a lost service keeps `ROBOT_SERVICE_LOST`; both carry the warning. `go2 batch` stops after any task whose stop failed, whatever its outcome ([running.md](running.md#output)).
+A failed stop ends the task with no further LLM call within that task. A step whose stop failed while the service stays alive ends the task `STOP_FAILED`: a killed step, such as a step timeout, or a step after which the service reported a failed `StopMove` of its own and the fallback failed too. A step that a stop, the time limit or shutdown interrupted keeps its outcome, and a lost service keeps `ROBOT_SERVICE_LOST`; both carry the warning.
 
 A later task is not gated: the next Telegram message or a new `go2 run` starts a task and calls the model as usual. The warning on the final message is the only safeguard across tasks; the operator stops the robot before sending the next task.
 
@@ -109,7 +109,7 @@ If the dispatcher host loses power or the network drops, none of this helps, and
 
 ## Single-instance lock
 
-`run`, `batch`, `--reset-stub` and `go2 bot` take an exclusive, non-blocking `flock` on `{log.dir}/.dispatcher.lock` and hold it until they exit. A second one prints `Another dispatcher is running (lock: <path>).` and exits 2. `catalog` and `state` do not take the lock; `state` only reads.
+`run`, `--reset-stub` and `go2 bot` take an exclusive, non-blocking `flock` on `{log.dir}/.dispatcher.lock` and hold it until they exit. A second one prints `Another dispatcher is running (lock: <path>).` and exits 2. `catalog` and `state` do not take the lock; `state` only reads.
 
 ## What the LLM cannot do
 
@@ -134,7 +134,6 @@ If the dispatcher host loses power or the network drops, none of this helps, and
 - **The robot is stationary during LLM calls**, so a slow or failing LLM call never leaves the robot moving.
 - **A failed stop ends the task with no further LLM call in that task; with the service alive the outcome is `STOP_FAILED`.** The robot may still be moving, the model cannot fix that, and a person must act. Rejected: reusing `ROBOT_SERVICE_LOST` (the service is alive, so the study would miscount service losses); keeping only the warning on the final message (an LLM call with the robot possibly moving).
 - **After a failed stop, the next task is not gated; the warning on the final message is the only safeguard across tasks** (user decision). The operator stays responsible for stopping the robot before the next task, and there is no gate code to maintain. Rejected: a task-start motion check (the fresh state read shows a velocity, the dispatcher stops the robot and ends the task); a persistent latch the operator must clear before the next task runs.
-- **`go2 batch` stops after any task whose stop failed, whatever its outcome** (user decision). No operator reads the warning between batch lines, so the next line would call the model with the robot possibly moving. The check is `stop_move_failed` on the task outcome, which covers `STOP_FAILED`, `TIME_LIMIT_EXCEEDED`, `STATE_UNAVAILABLE`, `INTERNAL_ERROR` and the others alike ([running.md](running.md#output)). Rejected: stopping only at `STOP_FAILED` and `ROBOT_SERVICE_LOST`.
 - **Agent limits are permission rules, not only CLAUDE.md prose**, because instructions are context, not enforcement. Bash argument patterns can be bypassed (`sh -c`, a changed config file); a PreToolUse guard hook is pending ([roadmap.md](roadmap.md#future-ideas)).
 - **A physical stop within reach whenever the system runs on the onboard computer** (the robot's remote or a separate stop button). The operator sends `stop` over Wi-Fi, and if the Wi-Fi drops it no longer reaches the dispatcher, while a running skill may keep the robot moving until its motion loop ends.
 - **The physical/remote e-stop remains the final safety measure.** The software stops are best effort, and every one depends on the robot link: with the link down no software stop reaches the robot and only the e-stop stops it ([known issues](../services/robot/docs/robot.md#known-issues)). Their call latency is measured on a few runs, and the time to physical standstill not at all ([measured latency](#measured-latency)).

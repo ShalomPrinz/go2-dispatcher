@@ -88,7 +88,7 @@ There is no `temperature` key (adding one is an unknown-key error), and `tool_ch
 | Key | Type | Default | Rule | Meaning |
 |---|---|---|---|---|
 | `time_scale` | float | `0.1` | > 0 | Multiplies every simulated duration (motion loops, settle waits, detection delay). |
-| `initial_posture` | `"standing"` \| `"sitting"` | `"standing"` | | Posture written to the state file, with the pose reset to the origin, at startup by `run`, `batch`, `go2 bot` and `--reset-stub`. |
+| `initial_posture` | `"standing"` \| `"sitting"` | `"standing"` | | Posture written to the state file, with the pose reset to the origin, at startup by `run`, `go2 bot` and `--reset-stub`. |
 | `state_file` | path | `"logs/.stub_state.json"` | | JSON file that holds the stub posture and odometry pose. Shared by all skill processes. |
 | `room` | str | `""` (no room) | empty, or the name of a file in `dispatcher/stub_rooms/`; exclusive with a non-empty `objects`; must be empty when `backend = "real"` | A tracked, named stub world ([below](#stub-rooms)). Its `objects` become `stub.objects`. |
 | `objects` | table str → `{x, y, height_m?}` | `{}` | keys are COCO class names; `x`, `y` finite numbers; optional `height_m` > 0, required for classes without a default height; no other keys | Objects in the stub world, in metres in the world (odometry) frame: the robot starts at (0, 0) facing +x, +y is left. The stub camera projects them from the current pose. Passed to skill processes as `GO2_STUB_OBJECTS`; see [service.md](../services/robot/docs/service.md#stub-backend) for the default heights and [vision.md](../services/vision/docs/vision.md#stub-camera) for the projection. |
@@ -181,7 +181,7 @@ Secrets come only from environment variables:
 
 | Variable | Needed by |
 |---|---|
-| `ANTHROPIC_API_KEY` | `run`, `batch`, `go2 bot` with `llm.provider = "anthropic"` (only when a real LLM client is built) |
+| `ANTHROPIC_API_KEY` | `run`, `go2 bot` with `llm.provider = "anthropic"` (only when a real LLM client is built) |
 | `OPENROUTER_API_KEY` | the same, with `llm.provider = "openrouter"` |
 | `TELEGRAM_BOT_TOKEN` | `go2 bot` |
 

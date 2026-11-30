@@ -29,13 +29,8 @@ EXIT_FAIL = 1
 EXIT_USAGE = 2
 EXIT_SIGINT = 130
 EXIT_SIGTERM = 143
-COMMENT_PREFIX = "#"
 TOOL_SCHEMA_HEADER = "## Tool schema"
 REGISTRY_HASH_LINE = "Registry hash: {hash}"
-BATCH_TASK_LINE = "Task {i}: {task}"
-BATCH_STOP_FAILED_LINE = "Batch stopped at task {i}: the stop command to the robot failed."  # docs/running.md
-BATCH_SERVICE_LOST_LINE = "Batch stopped at task {i}: the robot service was lost."
-BATCH_NOT_RUN_LINE = "Not run: task {i}: {task}"
 
 
 # --- arguments -------------------------------------------------------------------------
@@ -74,8 +69,6 @@ def _parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", metavar="COMMAND")
     run = sub.add_parser("run", help="run one task")
     run.add_argument("task", metavar="TASK")
-    batch = sub.add_parser("batch", help="run one task per line of a file")
-    batch.add_argument("tasks_file", type=Path, metavar="TASKS_FILE")
     sub.add_parser("catalog", help="print system text, catalog, tool schema and registry hash")
     sub.add_parser("state", help="read the robot state and print it as JSON")
     rep = sub.add_parser("report", help="print a latency report from existing run logs")
@@ -219,46 +212,6 @@ def cmd_run(cfg, task: str) -> int:
     return EXIT_OK if outcome.outcome == "DONE" else EXIT_FAIL
 
 
-def read_tasks(path: Path) -> list[str]:
-    """Non-blank lines that do not start with ``#``, stripped."""
-    lines = path.read_text(encoding="utf-8").splitlines()
-    return [ln.strip() for ln in lines if ln.strip() and not ln.strip().startswith(COMMENT_PREFIX)]
-
-
-def _batch_stop_line(outcome: TaskOutcome) -> str | None:
-    """The stderr line that ends a batch after ``outcome``, or None to run the next line."""
-    if outcome.stop_move_failed:
-        return BATCH_STOP_FAILED_LINE
-    if outcome.outcome == "ROBOT_SERVICE_LOST":
-        return BATCH_SERVICE_LOST_LINE
-    return None
-
-
-def cmd_batch(cfg, tasks_file: Path) -> int:
-    try:
-        tasks = read_tasks(tasks_file)
-    except OSError as e:
-        print(f"Cannot read {tasks_file}: {e}", file=sys.stderr)
-        return EXIT_USAGE
-    d = app.build_dispatcher(cfg, reset_stub=True, observer=ConsoleTrace)
-    runner = _Runner(d)
-    runner.install()
-    for i, task in enumerate(tasks, 1):
-        if i > 1:
-            print()
-        print(BATCH_TASK_LINE.format(i=i, task=task), flush=True)
-        outcome = runner.run(task)
-        if runner.stop_requested:
-            return EXIT_SIGINT
-        stop_line = _batch_stop_line(outcome)
-        if stop_line is not None:
-            print(stop_line.format(i=i), file=sys.stderr)
-            for j, rest in enumerate(tasks[i:], i + 1):
-                print(BATCH_NOT_RUN_LINE.format(i=j, task=rest), file=sys.stderr)
-            return EXIT_FAIL
-    return EXIT_OK
-
-
 # --- entry point ------------------------------------------------------------------------
 
 
@@ -275,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.reset_stub and args.command is not None:
         parser.error("--reset-stub takes no command")
     if not args.reset_stub and args.command is None:
-        parser.error("a command is required (run, batch, catalog, state, report) or --reset-stub")
+        parser.error("a command is required (run, catalog, state, report) or --reset-stub")
     try:
         return _run_command(args)
     except StartupError as e:
@@ -293,9 +246,7 @@ def _run_command(args: argparse.Namespace) -> int:
         return cmd_catalog(cfg)
     if args.command == "state":
         return cmd_state(cfg)
-    if args.command == "run":
-        return cmd_run(cfg, args.task)
-    return cmd_batch(cfg, args.tasks_file)
+    return cmd_run(cfg, args.task)
 
 
 if __name__ == "__main__":

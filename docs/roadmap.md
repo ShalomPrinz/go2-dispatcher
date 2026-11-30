@@ -29,12 +29,11 @@ Not scheduled.
 
 - **Further granularity tiers** (medium, composite) as separate skill folders selected with `skills.dir`. This is the main study's manipulated variable, so it is needed before the participant study.
 - **Forward messages received during a run to the LLM.** Decide between letting the model update the plan in place (the dispatcher would need to support replacing a running plan) and limiting it to classifying the message as a stop or replying to the sender with text. In v1 only the stop word is recognised during a task; other messages get a busy reply.
-- **Previous-task context across processes.** A clarifying question asked by `go2 run` cannot be answered by a second `go2 run`: the previous-task context lives in the dispatcher process, so only the Telegram bot and one `batch` file carry the original task and the question to the answer ([running.md](running.md#commands-and-replies), [loop-and-context.md](../dispatcher/docs/loop-and-context.md#user-message)). Resolve by persisting the last task summary under `log.dir` and loading it at start; add it when operators use `go2 run` for ambiguous tasks.
+- **Previous-task context across processes.** A clarifying question asked by `go2 run` cannot be answered by a second `go2 run`: the previous-task context lives in the dispatcher process, so only the Telegram bot carries the original task and the question to the answer ([running.md](running.md#commands-and-replies), [loop-and-context.md](../dispatcher/docs/loop-and-context.md#user-message)). Resolve by persisting the last task summary under `log.dir` and loading it at start; add it when operators use `go2 run` for ambiguous tasks.
 - **Geofence**, if the odometry is accurate enough (see odometry above). At every session start the dispatcher records the start pose, and the fence is defined relative to it. Two limits:
   - The fence is relative to the start pose, not to the room. A fence around fixed obstacles needs the robot started from a known spot.
   - A robot reboot mid-session resets the odometry origin, so the start pose must be recorded again.
 - **Continuous monitoring during a skill**: a watchdog that can abort mid-motion rather than only between steps.
-- **Independent batch tasks.** `batch` carries the previous task and posture across lines; experiments may need a reset per task (for example an `--independent` flag).
 - **Claude Code guard hooks** for the real backend: a fail-closed PreToolUse `Bash` hook blocking `--backend real` / `--run-robot` (permission patterns miss `sh -c` and path prefixes) and an `Edit|Write` hook blocking `backend = "real"` in tracked config ([safety.md](safety.md#design-decisions)).
 - **Less thinking than `between_tools`**: if Claude at `between_tools` (already the lowest setting Sonnet 5.5 accepts) measures too slow, the options are a model that accepts thinking disabled, or a lower `max_tokens` cap. Either changes the request, so it needs an API check and a measurement-comparability check ([llm.md](../dispatcher/docs/llm.md)).
 - **Start moving before the full plan arrives**: for example, run the first step while the rest of the plan is still being generated, when it is clear from the start that the robot must walk. This would change the loop and the plan-validation contract ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)).
@@ -75,7 +74,7 @@ The gate for experiments with participants, collected from the sections above. E
 
 1. Resolve the [pending human work](#pending-human-work) below (live API check, robot checklist, Python pin, Telegram test, odometry source and accuracy).
 2. Implement the [v2 plan](#v2-plan).
-3. Build the medium and composite skill tiers ([future ideas](#future-ideas)); decide whether `batch` needs a per-task reset.
+3. Build the medium and composite skill tiers ([future ideas](#future-ideas)).
 4. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
 5. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
 6. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).

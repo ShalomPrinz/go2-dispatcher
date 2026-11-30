@@ -7,7 +7,7 @@ Installing the project on a development machine (stub only) and on the lab machi
 - Linux (the process lock uses `fcntl.flock`, and skills run in their own process groups).
 - Python **3.10** (`requires-python = ">=3.10,<3.11"`; see [design decisions](#design-decisions)). `uv` can install it for you.
 - `git`.
-- An Anthropic API key, for `run`, `batch` and `go2 bot`. You do not need one for `catalog`, `state`, `--reset-stub` or the test suite.
+- An Anthropic API key, for `run` and `go2 bot`. You do not need one for `catalog`, `state`, `--reset-stub` or the test suite.
 - A Telegram bot token, for `go2 bot` only ([running.md](running.md#setup)).
 - For the real robot (lab machine only): a Unitree Go2 EDU on a wired network interface and the YOLO weights file.
 
