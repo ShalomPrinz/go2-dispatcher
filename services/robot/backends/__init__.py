@@ -13,6 +13,10 @@ from contract.schema import RobotState
 from services.robot.state_store import StateStore
 
 
+class StartupFailed(Exception):
+    """The backend cannot be made ready (the real backend: avoidance not confirmed on); the service exits."""
+
+
 class SportClient(Protocol):
     """The calls the service makes; each returns an int, 0 = success (services/robot/docs/robot.md)."""
 
@@ -74,7 +78,12 @@ class RobotBackend(Protocol):
         ...
 
     def motion(self, store: StateStore) -> tuple[SportClient, Wait, ArmHook]:
-        """The service's one sport client, its motion clock and its arm hook."""
+        """The service's one sport client, its motion clock and its arm hook. Raises StartupFailed."""
+        ...
+
+    def restore_remote_command(self) -> None:
+        """Give back the remote's own control (the real backend: UseRemoteCommandFromApi(False)); safe to call
+        when it was never taken. The service's clean shutdown and the fallback stop call it."""
         ...
 
     def sleep(self, seconds: float) -> None:

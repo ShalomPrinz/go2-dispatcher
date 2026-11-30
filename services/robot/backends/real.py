@@ -15,7 +15,7 @@ from typing import Any
 
 from contract.schema import ObstacleDistances, Posture, RobotState
 from services.backend import dds
-from services.robot.backends import ArmHook, NoArmHook, SportClient, Wait
+from services.robot.backends import ArmHook, NoArmHook, SportClient, StartupFailed, Wait
 from services.robot.protocol import SPORT_CLIENT_TIMEOUT_S, StateUnavailable
 from services.robot.state_store import STATE_WAIT_S, StateStore
 
@@ -23,6 +23,9 @@ SPORT_STATE_TOPIC = "rt/sportmodestate"
 SUBSCRIBER_QUEUE_LEN = 10
 POSTURE_SITTING_MAX_M = 0.15  # (tunable, services/robot/docs/robot.md)
 POSTURE_STANDING_MIN_M = 0.22  # (tunable, services/robot/docs/robot.md)
+AVOID_SWITCH_WAIT_S = (
+    5.0  # Move is ignored for a while after a switch; unverified (tunable, services/robot/docs/robot.md)
+)
 RANGE_INFO_TOPIC = "rt/utlidar/range_info"
 RANGE_INFO_STALE_S = 0.5  # older than this -> no distances (tunable, services/robot/docs/robot.md)
 RANGE_INFO_MAX_M = 5.0  # larger values are taken as "nothing seen" (tunable, services/robot/docs/robot.md)
@@ -39,6 +42,67 @@ def get_sport_client() -> SportClient:
     client.SetTimeout(SPORT_CLIENT_TIMEOUT_S)
     client.Init()
     return client
+
+
+# --- obstacle avoidance --------------------------------------------------------------
+
+
+def get_avoid_client() -> Any:
+    """One ObstaclesAvoidClient (DDS already initialised)."""
+    from unitree_sdk2py.go2.obstacles_avoid.obstacles_avoid_client import ObstaclesAvoidClient
+
+    client = ObstaclesAvoidClient()
+    client.SetTimeout(SPORT_CLIENT_TIMEOUT_S)
+    client.Init()
+    return client
+
+
+def avoidance_on(avoid: Any) -> bool:
+    code, enabled = avoid.SwitchGet()
+    return code == 0 and enabled is True
+
+
+def require_avoidance(avoid: Any, sleep: Callable[[float], None] | None = None) -> None:
+    """Confirm avoidance is on (switching it on and waiting if it is off), then hand the remote's commands to
+    the API; raises StartupFailed (services/robot/docs/robot.md#obstacle-avoidance)."""
+    sleep = sleep or time.sleep  # resolved at call time, so a test can patch it
+    if not avoidance_on(avoid):
+        ret = avoid.SwitchSet(True)
+        if ret != 0:
+            raise StartupFailed(f"obstacle avoidance is off and SwitchSet(True) returned {ret}")
+        sleep(AVOID_SWITCH_WAIT_S)
+        if not avoidance_on(avoid):
+            raise StartupFailed("obstacle avoidance is not confirmed on after SwitchSet(True)")
+    ret = avoid.UseRemoteCommandFromApi(True)
+    if ret != 0:
+        raise StartupFailed(f"UseRemoteCommandFromApi(True) returned {ret}")
+
+
+class AvoidingClient:
+    """The service's sport client: walk and turn velocities go through the avoid client, everything else (the
+    actions and StopMove) through the SportClient."""
+
+    def __init__(self, sport: SportClient, avoid: Any) -> None:
+        self._sport = sport
+        self._avoid = avoid
+
+    def Move(self, vx: float, vy: float, vyaw: float) -> int:
+        return self._avoid.Move(vx, vy, vyaw)
+
+    def StopMove(self) -> int:
+        return self._sport.StopMove()
+
+    def StandDown(self) -> int:
+        return self._sport.StandDown()
+
+    def Stretch(self) -> int:
+        return self._sport.Stretch()
+
+    def StandUp(self) -> int:
+        return self._sport.StandUp()
+
+    def BalanceStand(self) -> int:
+        return self._sport.BalanceStand()
 
 
 # --- state ------------------------------------------------------------------------
@@ -187,6 +251,7 @@ class RealBackend:
     def __init__(self) -> None:
         self._store = StateStore(state_from_msg)  # this process's own subscription: the utilities only
         self._subscriber: Any = None
+        self._avoid: Any = None  # the service's avoid client, once motion() took the remote's commands
 
     def init_dds(self) -> None:
         dds.init_dds()
@@ -217,9 +282,24 @@ class RealBackend:
         return store, (subscribe_state(store.put), subscribe_range_info(range_info.put))
 
     def motion(self, store: StateStore) -> tuple[SportClient, Wait, ArmHook]:
-        """The service's SportClient, after the state subscription's DDS init; the motion clock is real time and
-        an arm does nothing here."""
-        return get_sport_client(), _wait, NoArmHook()
+        """The service's clients, after the state subscription's DDS init: avoidance is confirmed on first, else
+        StartupFailed; velocities go through the avoid client. The motion clock is real time and an arm does
+        nothing here."""
+        sport = get_sport_client()
+        avoid = get_avoid_client()
+        require_avoidance(avoid)
+        self._avoid = avoid
+        return AvoidingClient(sport, avoid), _wait, NoArmHook()
+
+    def restore_remote_command(self) -> None:
+        """UseRemoteCommandFromApi(False) on the service's avoid client, or on a fresh one (the fallback stop)."""
+        avoid = self._avoid
+        if avoid is None:
+            dds.init_dds()
+            avoid = get_avoid_client()
+        ret = avoid.UseRemoteCommandFromApi(False)
+        if ret != 0:
+            raise RuntimeError(f"UseRemoteCommandFromApi(False) returned {ret}")
 
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)

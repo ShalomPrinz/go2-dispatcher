@@ -22,6 +22,8 @@ class Emitted(Exception):
 def run_stop_move(monkeypatch):
     """Run stop_move.main() in process with its own fake sport client; returns the SkillResponse it would emit."""
 
+    restores: list[int] = []
+
     def run(argv, client, state=None):
         def sample():
             if isinstance(state, BaseException):
@@ -33,6 +35,7 @@ def run_stop_move(monkeypatch):
             setup_timing=lambda: {"dds_init_ms": 1.0},
             sport_client=lambda: client,
             sample_state=sample,
+            restore_remote_command=lambda: restores.append(1),
             sleep=lambda s: None,
         )
         monkeypatch.setenv("GO2_BACKEND", "stub")
@@ -50,6 +53,7 @@ def run_stop_move(monkeypatch):
             stop_move.main()
         return emitted[0]
 
+    run.restores = restores
     return run
 
 
@@ -86,3 +90,25 @@ def test_utility_descriptors_name_their_modules():
         module = importlib.import_module(utility.module)
         assert module.POLICY is utility.policy
         assert utility.policy.name == utility.module.rsplit(".", 1)[1]
+
+
+def test_stop_move_restores_the_remote_command(run_stop_move):
+    run_stop_move(["{}"], FakeClient())
+    assert run_stop_move.restores == [1]
+
+
+def test_stop_move_keeps_the_remote_command_while_a_service_runs(run_stop_move, monkeypatch, tmp_path):
+    import fcntl
+    import os
+
+    sock = tmp_path / "robot.sock"
+    monkeypatch.setenv("GO2_ROBOT_SOCKET", str(sock))
+    fd = os.open(tmp_path / "robot.lock", os.O_RDWR | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX)  # a surviving service holds the lock
+    try:
+        run_stop_move(["{}"], FakeClient())
+        assert run_stop_move.restores == []
+    finally:
+        os.close(fd)  # the service is gone
+    run_stop_move(["{}"], FakeClient())
+    assert run_stop_move.restores == [1]

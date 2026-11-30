@@ -293,5 +293,8 @@ class SimBackend:
 
         return client, wait, FaultFileArm(client, sim.path)
 
+    def restore_remote_command(self) -> None:
+        """The stub has no avoidance and no remote."""
+
     def sleep(self, seconds: float) -> None:
         stub_sleep(seconds)

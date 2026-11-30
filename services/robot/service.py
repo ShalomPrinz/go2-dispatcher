@@ -39,6 +39,7 @@ DISTANCE_STOP_MARGIN_M = 0.04  # a distance target stops this early, for the coa
 MAX_STATE_AGE_S = 0.3  # a targeted move stops on older state (tunable, services/robot/docs/service.md)
 SOCKET_MODE = 0o600
 EXIT_CONFIG_ERROR = 2
+EXIT_STARTUP_FAILED = 4  # the backend could not be made ready (EXIT_LOCKED is 3)
 
 _lock_fd: int | None = None  # held for the process lifetime; the kernel releases it on any exit
 
@@ -622,6 +623,8 @@ def main() -> None:
         motion = start_motion(robot, store)
     except backend.BackendNotConfigured as e:
         _fail(str(e), EXIT_CONFIG_ERROR)
+    except backends.StartupFailed as e:
+        _fail(str(e), EXIT_STARTUP_FAILED)
     process.start_orphan_watchdog(on_orphan=lambda: motion.halt("dispatcher gone"))
     if os.path.exists(path):  # left by a service that was killed; the lock says none is running
         os.unlink(path)
@@ -641,6 +644,10 @@ def main() -> None:
                 threading.Thread(target=serve, args=args, name="robot-conn", daemon=True).start()
     finally:
         motion.shutdown()
+        try:
+            robot.restore_remote_command()
+        except Exception:
+            traceback.print_exc(file=sys.stderr)
 
 
 if __name__ == "__main__":
