@@ -44,6 +44,8 @@ CYAN = "\x1b[36m"
 CLEAR_LINE = "\r\x1b[2K"
 _OUTCOME_COLORS = {"DONE": GREEN, "ASKED": YELLOW}  # every other outcome is red (docs/running.md)
 TOKEN_KEY_PAIRS = (("input_tokens", "output_tokens"), ("prompt_tokens", "completion_tokens"))  # Anthropic, OpenRouter
+# Anthropic cache counts added for the uncached-equivalent input (dispatcher/docs/run-log.md)
+CACHE_INPUT_KEYS = ("cache_read_input_tokens", "cache_creation_input_tokens")
 
 
 def ansi_enabled(stream: TextIO) -> bool:
@@ -61,7 +63,8 @@ def _secs(ms: float) -> str:
 def _tokens(usage: dict) -> str | None:
     for in_key, out_key in TOKEN_KEY_PAIRS:
         if isinstance(usage.get(in_key), int) and isinstance(usage.get(out_key), int):
-            return f"{usage[in_key]} in / {usage[out_key]} out tokens"
+            equiv = usage[in_key] + sum(usage.get(key) or 0 for key in CACHE_INPUT_KEYS)
+            return f"{usage[in_key]} in uncached / {equiv} in equiv / {usage[out_key]} out tokens"
     return None
 
 

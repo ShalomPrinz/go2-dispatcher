@@ -65,7 +65,12 @@ def test_thinking_then_thought_for(registry):
     clock.advance(5.3)
     res = LLMResult(
         tool_input=None,
-        usage={"input_tokens": 120, "output_tokens": 30},
+        usage={
+            "input_tokens": 120,
+            "cache_read_input_tokens": 4000,
+            "cache_creation_input_tokens": None,  # null counts as 0
+            "output_tokens": 30,
+        },
         stop_reason="tool_use",
         content=[],
         latency_ms=5300.0,
@@ -75,7 +80,7 @@ def test_thinking_then_thought_for(registry):
         request_id=None,
     )
     trace.emit(LlmResponse(1, res))
-    assert out.getvalue() == "Thinking...\nThought for 5.3s · 120 in / 30 out tokens\n"
+    assert out.getvalue() == "Thinking...\nThought for 5.3s · 120 in uncached / 4120 in equiv / 30 out tokens\n"
 
 
 def test_dispatcher_feeds_the_trace(tmp_path, registry):
