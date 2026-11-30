@@ -72,7 +72,11 @@ class AnthropicPlanner:
             return self._client.with_options(timeout=timeout_s).messages.create(
                 model=cfg.model,
                 max_tokens=cfg.max_tokens,
-                system=[{"type": "text", "text": system_text}, {"type": "text", "text": skills_text}],
+                system=[
+                    {"type": "text", "text": system_text},
+                    # the one cache breakpoint: it covers tools and both blocks (dispatcher/docs/llm.md)
+                    {"type": "text", "text": skills_text, "cache_control": {"type": "ephemeral"}},
+                ],
                 tools=[ToolParam(**self.surface.tool_schema)],
                 tool_choice={"type": "auto"},
                 thinking=thinking,

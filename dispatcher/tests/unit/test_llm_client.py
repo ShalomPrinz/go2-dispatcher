@@ -99,7 +99,11 @@ def test_request_body(tmp_path):
     body = json.loads(req.content)
     assert body["tool_choice"] == {"type": "auto"}
     assert body["thinking"] == {"type": "between_tools"}
-    assert body["system"] == [{"type": "text", "text": SYSTEM[0]}, {"type": "text", "text": SYSTEM[1]}]
+    assert body["system"] == [
+        {"type": "text", "text": SYSTEM[0]},
+        {"type": "text", "text": SYSTEM[1], "cache_control": {"type": "ephemeral"}},
+    ]
+    assert req.content.count(b'"cache_control"') == 1  # the only breakpoint (dispatcher/docs/llm.md)
     assert body["messages"] == [{"role": "user", "content": USER}]
     assert body["tools"] == [plan_tool_schema(H)]
     assert "strict" not in json.dumps(body)

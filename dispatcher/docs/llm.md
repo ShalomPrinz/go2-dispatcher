@@ -21,7 +21,10 @@ client = anthropic.Anthropic(api_key=api_key, max_retries=0)  # own retries, bel
 client.with_options(timeout=min(llm.request_timeout_s, remaining_task_s)).messages.create(
     model=llm.model,  # "claude-sonnet-5-5"
     max_tokens=llm.max_tokens,  # 8192
-    system=[{"type": "text", "text": system_text}, {"type": "text", "text": "## Skills\n" + catalog}],
+    system=[
+        {"type": "text", "text": system_text},
+        {"type": "text", "text": "## Skills\n" + catalog, "cache_control": {"type": "ephemeral"}},
+    ],
     tools=[submit_plan_definition],  # the only tool; no "strict"
     tool_choice={"type": "auto"},
     thinking={"type": llm.thinking},  # "between_tools"
@@ -29,7 +32,7 @@ client.with_options(timeout=min(llm.request_timeout_s, remaining_task_s)).messag
 )
 ```
 
-Nothing else is sent: no `temperature` or other sampling parameter, no `output_config` (so effort is the model's default), no `cache_control`, no streaming, no fallback models, no beta headers. The system blocks, tool definition and user message are described in [loop-and-context.md](loop-and-context.md#context-layout).
+Nothing else is sent: no `temperature` or other sampling parameter, no `output_config` (so effort is the model's default), no streaming, no fallback models, no beta headers. The one `cache_control` breakpoint (5-minute TTL) is on the last static block, the catalog; tools come before the system blocks in the cached prefix, so it covers the tool definition, the system text and the catalog, and never the user message (Design decisions). The system blocks, tool definition and user message are described in [loop-and-context.md](loop-and-context.md#context-layout).
 
 ### OpenRouter request
 
@@ -134,4 +137,4 @@ The SDK's own retries are disabled (`max_retries=0`); `AnthropicPlanner` retries
 - **One retry loop for both providers.** Each planner only maps its errors to (error class, status, retryable, `retry-after`); deadline, stop, backoff and `llm_retry` logging are shared, so the two cannot drift.
 - **One module per provider in the `llm/` package.** The protocol and its errors (`client.py`), the shared retry loop (`retry.py`) and each provider (`anthropic_planner.py`, `openrouter_planner.py`) are separate modules, so a provider's lazy SDK import, request shape and error classification sit together and a new provider is one new module. `llm` imports `config`, `models` (for `StopCause`), the standard library, pydantic and the lazily loaded SDKs, and never `planning`, `context`, `registry`, `prompts`, the run log, the executor or a transport. The planners read the tool name from `surface.tool_schema["name"]` rather than from `planning.schema`. The loop (`dispatcher.py`) is the one place that asks a planner and then checks the reply. Rejected: one `llm.py` for everything, which put both providers' SDK handling and the retry rules in one file.
 - **`PromptSurface` as data in `llm/`, built by `context`.** The surface is what every planner sends, so its type lives in `llm/surface.py` as a plain frozen data class with no builder; `context.build_prompt_surface(registry, horizon)` fills it from the registry, the system text and the tool schema. `context` imports `llm.surface` and `planning`, and `llm` imports neither, so there is no import cycle and no type-checking-only import to hide one. Rejected: a top-level `surface.py` with a `build` method, through which `llm` would reach `planning`, `prompts` and `registry` just to name the type it sends.
-- **No prompt caching.** It would confound token comparisons between conditions ([loop-and-context.md](loop-and-context.md#design-decisions)).
+- **Prompt caching for the static prefix (Anthropic), with one breakpoint on the catalog block** (user decision). The tool definition, system text and catalog are fixed per process (`PromptSurface`) and were about 3.0k of the about 3.6k input tokens per call in the 90 live Sonnet 5.5 calls of 2026-11-26, none of which read from the cache. At Sonnet 5.5 prices per million tokens (input $2, 5-minute cache write $2.50, cache read $0.10, output $10), caching that prefix is *estimated* to cut input cost by about 77% and total cost by about 57%; neither is measured. The latency gain is probably small and is also unmeasured ([roadmap.md](../../docs/roadmap.md#open-questions)). The default 5-minute TTL is used, and each read renews it. The prefix must reach the model's minimum cacheable length (512 tokens on Sonnet 5.5); a shorter one is not cached, with no error. `thinking` is fixed for the whole process, because changing it can invalidate the cache. There is no breakpoint in the user message, which is rebuilt for every call. The fixed texts, and so the registry hash, are unchanged. The cost is that `usage.input_tokens` no longer counts the whole prompt, so token comparisons must use the uncached-equivalent input, the sum of the three input fields ([run-log.md](run-log.md#llm_response)). Rejected: no prompt caching, which kept `input_tokens` equal to the full input and the conditions free of cache effects, but paid full price for the same prefix on every call; the logged cache fields still give the full input.
