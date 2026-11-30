@@ -13,7 +13,7 @@ from .logs import Call, NoLogs, SkillSets, Skip, Task, file_start, read_index, r
 
 STUDY_FOLDER = Path("anthropic") / "real"  # under log.dir (analysis/docs/report.md)
 TARGET_CALL_MS = 4000.0  # the advisor's per-call target (dispatcher/docs/run-log.md)
-CALL_TYPES = ("initial", "plan_complete", "checkpoint", "failure", "schema_retry")
+CALL_TYPES = ("initial", "plan_complete", "checkpoint", "failure", "watch_hit", "schema_retry")
 FIRST_CALL_TYPE = "initial"
 # default lists for the built-in skills (the report reads logs, not the registry); a test checks them against `moves`
 MOTION_SKILLS = frozenset({"walk", "turn", "sit", "stretch", "stand"})

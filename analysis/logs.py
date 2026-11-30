@@ -11,7 +11,7 @@ from typing import Any, cast
 from dispatcher.config import Provider
 from dispatcher.runlog.format import FILE_TIME_FORMAT, INDEX_FILE, STREAM_SUFFIX, TOKEN_KEYS
 
-REPLAN_TYPES = frozenset({"plan_complete", "checkpoint", "failure"})
+REPLAN_TYPES = frozenset({"plan_complete", "checkpoint", "failure", "watch_hit"})
 # anthropic usage keys added to input_tokens for the uncached-equivalent input (dispatcher/docs/run-log.md)
 CACHE_INPUT_KEYS = ("cache_read_input_tokens", "cache_creation_input_tokens")
 INDEX_REQUIRED = ("file", "ts_start", "outcome", "provider", "model", "registry_hash")
