@@ -157,6 +157,7 @@ go2-dispatcher/
 │   ├── docs/                   # skills.md
 │   └── tests/                  # unit/: skills unit tests (excluded from the wheel)
 ├── tests/                      # cross-package tests: integration/, shared helpers/, pytest_plugin.py (options)
+├── tools/demo_video/           # demo video scripts (not a package; outputs and footage gitignored)
 ├── docs/                       # shared documentation (index: docs/README.md)
 ├── logs/                       # run logs by provider and backend (gitignored)
 └── models/                     # YOLO weights (gitignored)

@@ -8,7 +8,7 @@ New to the project? Read [project](project.md), then [architecture](architecture
 
 Each document owns one topic. Other documents link to the owner instead of repeating it.
 
-Docs live in ten folders: shared documents that cover the whole system in `docs/` (this folder), contract documents in `contract/docs/`, dispatcher documents in `dispatcher/docs/`, the shared backend document in `services/backend/docs/`, robot documents in `services/robot/docs/`, vision documents in `services/vision/docs/`, skill documents in `skills/docs/`, the test-infrastructure document in `tests/docs/`, the Claude Code hooks document in `.claude/hooks/`, and the Claude Code scripts document in `.claude/scripts/`.
+Docs live in eleven folders: shared documents that cover the whole system in `docs/` (this folder), contract documents in `contract/docs/`, dispatcher documents in `dispatcher/docs/`, the shared backend document in `services/backend/docs/`, robot documents in `services/robot/docs/`, vision documents in `services/vision/docs/`, skill documents in `skills/docs/`, the test-infrastructure document in `tests/docs/`, the demo video document in `tools/demo_video/`, the Claude Code hooks document in `.claude/hooks/`, and the Claude Code scripts document in `.claude/scripts/`.
 
 ### Shared (`docs/`)
 
@@ -92,6 +92,14 @@ The test infrastructure, owned by the `tests-dev` agent.
 | Document | Owns |
 |---|---|
 | [testing.md](../tests/docs/testing.md) | Running the tests: layout, markers and opt-in flags (live LLM, robot), helpers and fakes, golden files. |
+
+### Tools (`tools/`)
+
+Scripts outside the system, each owned by its own agent.
+
+| Document | Owns |
+|---|---|
+| [demo_video/README.md](../tools/demo_video/README.md) | Making the demo videos (robot footage beside a mock of the Telegram chat), owned by the `video-editor` agent: pipeline, making a new video, pitfalls, review, the current edit, asset licences. |
 
 ### Claude Code (`.claude/`)
 
