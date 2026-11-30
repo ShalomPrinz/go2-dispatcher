@@ -62,6 +62,7 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
         **{"travel_used": 0.5, "travel_max": 5.0, "rotation_used": 90, "rotation_max": 720},
         **{"failures": 1, "max_failures": 3, "calls_made": 2, "max_llm_calls": 20},
     },
+    "ERR_UNKNOWN_TOOL": {"name": "turn_left"},
     "HORIZON_EXCEEDED": {"n": 7, "horizon": 5},
     "STATUS_NO_STEPS": {"status": "DONE"},
     "STATUS_NEEDS_MESSAGE": {"status": "ABORT"},

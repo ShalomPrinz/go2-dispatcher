@@ -5,11 +5,11 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
-from ..models import StopCause
+from ..models import StopCause, ToolCall
 from .surface import PromptSurface
 
 CUT_OFF_STOP_REASONS = frozenset({"max_tokens", "length"})  # Anthropic, OpenRouter (dispatcher/docs/llm.md)
@@ -49,7 +49,7 @@ class LLMResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    tool_input: Any | None  # raw submit_plan input as received; None if the reply has no submit_plan call
+    tool_calls: list[ToolCall]  # every tool call in reply order, whatever its name; empty if none
     usage: dict  # the provider's usage object, verbatim
     stop_reason: str | None  # Anthropic stop_reason or OpenRouter finish_reason, verbatim
     content: list[dict]  # Anthropic: all content blocks; OpenRouter: all choices; verbatim

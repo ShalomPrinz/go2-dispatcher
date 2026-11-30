@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     )
     from ..planning.budget import MotionBudget
     from ..planning.plan import Plan
-    from ..planning.validation import PlanCheck
+    from ..planning.validation import Coercion, DroppedCall, PlanCheck, PlanPath
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,9 @@ class PlanRecord:
     call_index: int
     plan: Plan
     stop_at: int
+    plan_path: PlanPath
+    coercions: list[Coercion]
+    dropped: list[DroppedCall]
 
 
 @dataclass(frozen=True)

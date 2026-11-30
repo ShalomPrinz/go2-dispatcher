@@ -158,7 +158,13 @@ class RunLog:
                 self._write("llm_interrupted", call_index=event.call_index, cause=event.cause)
             case PlanRecord():
                 self._write(
-                    "plan", call_index=event.call_index, plan=event.plan.model_dump(mode="json"), stop_at=event.stop_at
+                    "plan",
+                    call_index=event.call_index,
+                    plan=event.plan.model_dump(mode="json"),
+                    stop_at=event.stop_at,
+                    plan_path=event.plan_path,
+                    coercions=[c.model_dump(mode="json") for c in event.coercions],
+                    dropped=[d.model_dump(mode="json") for d in event.dropped],
                 )
             case PlanInvalid(tool_input=tool_input, check=check):
                 is_horizon = check.rejection_kind == "horizon"

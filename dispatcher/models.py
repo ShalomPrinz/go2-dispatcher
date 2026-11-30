@@ -143,6 +143,13 @@ class StepDispatch(Model):
     fault: str | None = None  # stub fault kind injected, if any
 
 
+class ToolCall(Model):
+    """One tool call in a planner reply, in reply order; ``input`` is raw as received (dispatcher/docs/llm.md)."""
+
+    name: str
+    input: Any
+
+
 class StepRef(Model):
     """Which plan step this is; every recorded step has one, built once (dispatcher/docs/run-log.md)."""
 

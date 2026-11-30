@@ -323,6 +323,9 @@ reply hit the output token limit before submit_plan was complete; reason more br
 === ERR_NO_TOOL_CALL ===
 no submit_plan call in reply
 
+=== ERR_UNKNOWN_TOOL ===
+unknown tool 'turn_left'; submit the plan with submit_plan
+
 === HORIZON_EXCEEDED ===
 plan has 7 steps; the maximum is 5
 

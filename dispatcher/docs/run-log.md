@@ -63,7 +63,7 @@ An infra retry (not an LLM call): `call_index`, `attempt` (1-based number of the
 
 ### `llm_response`
 
-`call_index`, `latency_ms` (successful attempt only), `total_ms` (whole call including failed attempts and backoff), `attempts`, `stop_reason`, `usage` (verbatim from the API), `content` (all response blocks, including any `thinking` or `text` blocks; only the first `submit_plan` `tool_use` block is used), `response_id`, `request_id`.
+`call_index`, `latency_ms` (successful attempt only), `total_ms` (whole call including failed attempts and backoff), `attempts`, `stop_reason`, `usage` (verbatim from the API), `content` (all response blocks, including any `thinking` or `text` blocks; every `tool_use` block is merged into the plan, [llm.md](llm.md#response-handling)), `response_id`, `request_id`.
 
 With `llm.provider = "anthropic"`, the static prefix is prompt-cached ([llm.md](llm.md#design-decisions)) and `usage.input_tokens` is only the uncached input: it **excludes cached tokens**. `usage.cache_read_input_tokens` holds the tokens read from the cache and `usage.cache_creation_input_tokens` the tokens written to it (either can be null: count null as 0); the nested `usage.cache_creation`, when present, splits the writes by TTL (`ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`), so adding it to the total would count them twice. The **uncached-equivalent input** (the whole prompt, whatever the cache did) is `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`. Calls made before caching was on have both cache counts at 0, so the same sum holds for them. The registry hash does not show whether caching was on, so `input_tokens` alone is not comparable across rows with the same hash.
 
@@ -76,11 +76,17 @@ With `llm.provider = "openrouter"` the same fields hold OpenRouter's native valu
 
 ### `plan`
 
-A valid plan: `call_index`, `plan` (`status`: `PLAN`, `DONE`, `ABORT` or `ASK`; `steps`, `replan_after`, `message`), `stop_at` (`replan_after` or the number of steps).
+A valid plan: `call_index`, `plan` (`status`: `PLAN`, `DONE`, `ABORT` or `ASK`; `steps`, `replan_after`, `message`; the merged plan, with params after coercion), `stop_at` (`replan_after` or the number of steps), and how it was made ([llm.md](llm.md#response-handling)):
+
+- `plan_path`: `submit_plan` (only `submit_plan` contributed), `skill_calls` (only skill-named tool calls) or `mixed` (skill calls followed by a `submit_plan` with status `PLAN`).
+- `coercions`: one object per changed param value, `{step, skill, param, raw, value}` (`step` 1-based in the merged plan); empty if none ([loop-and-context.md](loop-and-context.md#plan-validation)).
+- `dropped`: one object per tool call that did not enter the plan, `{call, name, reason}` (`call` 1-based among the reply's tool calls; `reason` `after_submit_plan` or `final_status`); empty if none. Their inputs are in `llm_response.content`.
+
+Records written before these fields existed lack them; read them as `submit_plan`, `[]` and `[]`.
 
 ### `plan_invalid`
 
-An invalid reply: `call_index`, `tool_input`, `rejection_kind` (`horizon` / `schema` / `semantic` / `no_tool_call` / `max_tokens`), `steps_in_plan` and `horizon` (both null unless `rejection_kind` is `horizon`), `errors` (all errors, horizon first).
+An invalid reply: `call_index`, `tool_input` (the merged, coerced plan input; null without a tool call), `rejection_kind` (`horizon` / `schema` / `semantic` / `no_tool_call` / `max_tokens`), `steps_in_plan` and `horizon` (both null unless `rejection_kind` is `horizon`), `errors` (all errors, horizon first).
 
 ### `step_start`
 

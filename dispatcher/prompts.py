@@ -38,6 +38,7 @@ __all__ = [
     "rejection_section",
     "ERR_MAX_TOKENS",
     "ERR_NO_TOOL_CALL",
+    "ERR_UNKNOWN_TOOL",
     "HORIZON_EXCEEDED",
     "PLAN_NEEDS_STEPS",
     "STATUS_NO_STEPS",
@@ -186,6 +187,7 @@ ERR_MAX_TOKENS = (
     "reply hit the output token limit before submit_plan was complete; reason more briefly and submit the plan sooner"
 )
 ERR_NO_TOOL_CALL = "no submit_plan call in reply"
+ERR_UNKNOWN_TOOL = "unknown tool '{name}'; submit the plan with submit_plan"
 HORIZON_EXCEEDED = "plan has {n} steps; the maximum is {horizon}"
 PLAN_NEEDS_STEPS = "status PLAN needs at least one step"
 STATUS_NO_STEPS = "status {status} must have no steps"

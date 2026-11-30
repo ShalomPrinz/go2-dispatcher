@@ -41,7 +41,6 @@ from .models import (
 )
 from .planning.bounds import cut_message, precheck
 from .planning.budget import MotionBudget
-from .planning.plan import Plan
 from .planning.validation import PlanCheck, check_reply
 from .planning.verification import verify
 from .registry import Registry
@@ -380,7 +379,7 @@ class Dispatcher:
     def _log_invalid(self, t: _Task, res: LLMResult, check: PlanCheck) -> None:
         if check.rejection_kind == "horizon":
             t.horizon_rejections += 1
-        t.emit(PlanInvalid(t.llm_calls, res.tool_input, check, self.cfg.loop.planning_horizon))
+        t.emit(PlanInvalid(t.llm_calls, check.tool_input, check, self.cfg.loop.planning_horizon))
 
     # --- interrupts and end ----------------------------------------------------------------------
 
@@ -496,15 +495,14 @@ class Dispatcher:
         """Runs until the task ends by raising ``_TaskEnded``."""
         while True:
             self._check_interrupts(t)
-            plan = self._get_valid_plan(t)
-            feedback = self._execute_plan(t, plan)
+            feedback = self._execute_plan(t, self._get_valid_plan(t))
             if feedback.return_reason == "failure" and t.failures >= self.cfg.loop.max_failures:
                 raise _TaskEnded(_Ending("FAILURE_BUDGET_EXHAUSTED"))
             t.feedback = feedback
 
-    def _get_valid_plan(self, t: _Task) -> Plan:
-        """The request, then at most one schema retry (dispatcher/docs/llm.md). Returns a valid plan, or
-        raises ``_TaskEnded``."""
+    def _get_valid_plan(self, t: _Task) -> PlanCheck:
+        """The request, then at most one schema retry (dispatcher/docs/llm.md). Returns an accepted check (its
+        ``plan`` set), or raises ``_TaskEnded``."""
         request = self._context(t)
         return_reason: RequestReason = t.feedback.return_reason
         retry_of: ReturnReason | None = None
@@ -512,9 +510,11 @@ class Dispatcher:
             if t.llm_calls >= self.cfg.loop.max_llm_calls:
                 raise _TaskEnded(_Ending("CALL_BUDGET_EXHAUSTED"))
             res = self._call(t, request, return_reason, retry_of)
-            check = check_reply(res.tool_input, cut_off=res.cut_off, horizon=self.cfg.loop.planning_horizon)
+            check = check_reply(
+                res.tool_calls, cut_off=res.cut_off, horizon=self.cfg.loop.planning_horizon, registry=self.registry
+            )
             if check.plan is not None:
-                return check.plan
+                return check
             self._log_invalid(t, res, check)
             if retry_of is not None:
                 raise _TaskEnded(_Ending("LLM_INVALID"))
@@ -524,10 +524,12 @@ class Dispatcher:
                 t.feedback.return_reason,
             )
 
-    def _execute_plan(self, t: _Task, plan: Plan) -> Feedback:
-        """Run a valid plan up to ``stop_at``. Returns the feedback for the next call, or raises ``_TaskEnded``."""
+    def _execute_plan(self, t: _Task, check: PlanCheck) -> Feedback:
+        """Run an accepted plan up to ``stop_at``. Returns the feedback for the next call, or raises ``_TaskEnded``."""
+        plan, path = check.plan, check.plan_path
+        assert plan is not None and path is not None  # both set when the check accepted the reply
         stop_at = plan.replan_after or len(plan.steps)
-        t.emit(PlanRecord(t.llm_calls, plan, stop_at))
+        t.emit(PlanRecord(t.llm_calls, plan, stop_at, path, check.coercions, check.dropped))
         if plan.status == "DONE":
             raise _TaskEnded(_Ending("DONE", message=plan.message))
         if plan.status == "ABORT":

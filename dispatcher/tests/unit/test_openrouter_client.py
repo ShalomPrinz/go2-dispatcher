@@ -12,8 +12,10 @@ from dispatcher import prompts
 from dispatcher.llm.client import InfraRetry, LLMResult, LLMUnavailable
 from dispatcher.llm.openrouter_planner import OPENROUTER_URL, OpenRouterPlanner
 from dispatcher.llm.surface import PromptSurface
+from dispatcher.models import ToolCall
 from dispatcher.planning.schema import TOOL_NAME, plan_tool_schema
 from dispatcher.planning.validation import PlanCheck, check_reply
+from dispatcher.registry import Registry
 from dispatcher.tests.helpers import make_config
 
 H = 5
@@ -28,7 +30,7 @@ GOOD_INPUT = {"status": "PLAN", "steps": [{"skill": "sit", "params": {}}]}
 
 def check(r: LLMResult) -> PlanCheck:
     """The reply check the loop runs on every planner reply (dispatcher/docs/llm.md)."""
-    return check_reply(r.tool_input, cut_off=r.cut_off, horizon=H)
+    return check_reply(r.tool_calls, cut_off=r.cut_off, horizon=H, registry=Registry({}))
 
 
 def tool_call(inp, name=TOOL_NAME):
@@ -95,7 +97,11 @@ def test_tool_call_parsed_and_request_shape(tmp_path):
         }
     ]
     assert set(body) == {"model", "max_tokens", "messages", "tools", "tool_choice"}
-    assert r.tool_input == GOOD_INPUT and r.usage == USAGE and r.stop_reason == "tool_calls"
+    assert (
+        r.tool_calls == [ToolCall(name=TOOL_NAME, input=GOOD_INPUT)]
+        and r.usage == USAGE
+        and r.stop_reason == "tool_calls"
+    )
     assert r.content == json.loads(ok().content)["choices"] and r.response_id == "gen-1" and r.attempts == 1
     c = check(r)
     assert c.rejection_kind == "none" and c.plan is not None
@@ -103,7 +109,7 @@ def test_tool_call_parsed_and_request_shape(tmp_path):
 
 def test_no_tool_call(tmp_path):
     r = Harness(tmp_path, [ok(completion({"role": "assistant", "content": "I would sit."}, "stop"))]).plan()
-    assert r.tool_input is None
+    assert r.tool_calls == []
     c = check(r)
     assert c.rejection_kind == "no_tool_call" and c.errors == [prompts.ERR_NO_TOOL_CALL]
 

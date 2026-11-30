@@ -12,8 +12,10 @@ from dispatcher import prompts
 from dispatcher.llm.anthropic_planner import AnthropicPlanner
 from dispatcher.llm.client import InfraRetry, LLMInterrupted, LLMResult, LLMUnavailable
 from dispatcher.llm.surface import PromptSurface
+from dispatcher.models import ToolCall
 from dispatcher.planning.schema import TOOL_NAME, plan_tool_schema
 from dispatcher.planning.validation import PlanCheck, check_reply
+from dispatcher.registry import Registry
 from dispatcher.tests.helpers import make_config
 
 H = 5
@@ -28,7 +30,7 @@ GOOD_INPUT = {"status": "PLAN", "steps": [{"skill": "sit", "params": {}}]}
 
 def check(r: LLMResult) -> PlanCheck:
     """The reply check the loop runs on every planner reply (dispatcher/docs/llm.md)."""
-    return check_reply(r.tool_input, cut_off=r.cut_off, horizon=H)
+    return check_reply(r.tool_calls, cut_off=r.cut_off, horizon=H, registry=Registry({}))
 
 
 def message(content, stop_reason="tool_use", usage=USAGE):
@@ -123,7 +125,7 @@ def test_request_thinking_adaptive(tmp_path):
 def test_valid_tool_use_parsed(tmp_path):
     h = Harness(tmp_path, [ok()])
     r = h.plan()
-    assert r.tool_input == GOOD_INPUT
+    assert r.tool_calls == [ToolCall(name=TOOL_NAME, input=GOOD_INPUT)]
     c = check(r)
     assert c.errors == [] and c.rejection_kind == "none"
     assert c.plan is not None and c.plan.steps[0].skill == "sit"
@@ -144,14 +146,16 @@ def test_valid_tool_use_parsed(tmp_path):
     assert h.retries == [] and h.sleeps == []
 
 
-def test_first_submit_plan_block_used(tmp_path):
+def test_every_tool_use_block_kept_in_order(tmp_path):
     second = {"status": "DONE", "steps": [], "message": "x"}
     thinking = {"type": "thinking", "thinking": "", "signature": "sig"}
     text = {"type": "text", "text": "thinking aloud"}
     body = message([thinking, text, tool_use(GOOD_INPUT), tool_use(second, id_="toolu_2")])
     r = Harness(tmp_path, [ok(body)]).plan()
-    assert r.tool_input == GOOD_INPUT
+    assert r.tool_calls == [ToolCall(name=TOOL_NAME, input=GOOD_INPUT), ToolCall(name=TOOL_NAME, input=second)]
     assert [b["type"] for b in r.content] == ["thinking", "text", "tool_use", "tool_use"]
+    c = check(r)  # the first submit_plan ends the sequence; the second is dropped
+    assert c.plan is not None and [d.reason for d in c.dropped] == ["after_submit_plan"]
 
 
 def test_invalid_tool_input_validated(tmp_path):
@@ -164,7 +168,7 @@ def test_invalid_tool_input_validated(tmp_path):
 def test_text_only_reply_is_no_tool_call(tmp_path):
     body = message([{"type": "text", "text": "I would sit down."}], stop_reason="end_turn")
     r = Harness(tmp_path, [ok(body)]).plan()
-    assert r.tool_input is None and r.content[0]["type"] == "text"
+    assert r.tool_calls == [] and r.content[0]["type"] == "text"
     c = check(r)
     assert c.plan is None and c.rejection_kind == "no_tool_call" and c.errors == [prompts.ERR_NO_TOOL_CALL]
 
@@ -172,7 +176,7 @@ def test_text_only_reply_is_no_tool_call(tmp_path):
 def test_max_tokens(tmp_path):
     body = message([tool_use({"status": "PLAN"})], stop_reason="max_tokens")
     r = Harness(tmp_path, [ok(body)]).plan()
-    assert r.stop_reason == "max_tokens" and r.tool_input == {"status": "PLAN"}
+    assert r.stop_reason == "max_tokens" and r.tool_calls == [ToolCall(name=TOOL_NAME, input={"status": "PLAN"})]
     c = check(r)
     assert c.plan is None and c.rejection_kind == "max_tokens" and c.errors == [prompts.ERR_MAX_TOKENS]
 
@@ -180,7 +184,7 @@ def test_max_tokens(tmp_path):
 def test_529_then_200(tmp_path):
     h = Harness(tmp_path, [httpx.Response(529, json={"type": "error"}), ok()])
     r = h.plan()
-    assert r.attempts == 2 and r.tool_input == GOOD_INPUT
+    assert r.attempts == 2 and r.tool_calls == [ToolCall(name=TOOL_NAME, input=GOOD_INPUT)]
     assert h.sleeps == [1.0]
     assert len(h.retries) == 1
     rec = h.retries[0]

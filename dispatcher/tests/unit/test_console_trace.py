@@ -64,7 +64,7 @@ def test_thinking_then_thought_for(registry):
     trace.emit(LlmRequest(1, "initial", None, "user text"))
     clock.advance(5.3)
     res = LLMResult(
-        tool_input=None,
+        tool_calls=[],
         usage={
             "input_tokens": 120,
             "cache_read_input_tokens": 4000,

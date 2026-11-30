@@ -15,7 +15,7 @@ from dispatcher.context import build_prompt_surface
 from dispatcher.dispatcher import Dispatcher
 from dispatcher.execution.process import STDERR_TAIL_CHARS
 from dispatcher.llm.client import InfraRetry, LLMInterrupted, LLMUnavailable
-from dispatcher.models import BusyError, ExecOutcome, ObstacleDistances, Posture, RobotState, StopCause
+from dispatcher.models import BusyError, ExecOutcome, ObstacleDistances, Posture, RobotState, StopCause, ToolCall
 from dispatcher.planning.plan import Plan, PlanStep
 from dispatcher.registry import Registry
 from dispatcher.runlog.events import TaskEnd
@@ -113,6 +113,16 @@ def test_plan_then_done(tmp_path, registry):
     assert o.llm_calls == 2
     assert reasons(o) == ["initial", "plan_complete"]
     assert prompts.NOTICES["plan_complete"] in r.user(1)
+
+
+def test_skill_calls_run_as_a_plan_and_the_plan_record_says_how(tmp_path, registry):
+    reply = [ToolCall(name="turn", input={"direction": "left", "angle_deg": "90"})]
+    r = Rig(tmp_path, registry, [reply, done()], [exec_result()])
+    o = r.run()
+    assert o.outcome == "DONE" and o.steps[0].ref.params == {"direction": "left", "angle_deg": 90}
+    first = records(o, "plan")[0]
+    assert (first["plan_path"], first["dropped"]) == ("skill_calls", [])
+    assert first["coercions"] == [{"step": 1, "skill": "turn", "param": "angle_deg", "raw": "90", "value": 90}]
 
 
 def test_immediate_done(tmp_path, registry):

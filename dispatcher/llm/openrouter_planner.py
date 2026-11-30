@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ..config import LLMConfig
+from ..models import ToolCall
 from .client import InfraRetry, LLMResult
 from .retry import Failure, call_with_retries, default_wait, retry_after_s, retryable_status
 from .surface import PromptSurface
@@ -143,15 +144,17 @@ class OpenRouterPlanner:
         )
 
     def _result(self, data: dict, *, latency_ms: float, total_ms: float, attempts: int) -> LLMResult:
-        """Takes the first submit_plan tool call of the first choice; all choices are kept verbatim in ``content``
-        (dispatcher/docs/llm.md)."""
+        """Takes every tool call of the first choice in order, whatever its name; all choices are kept verbatim in
+        ``content`` (dispatcher/docs/llm.md)."""
         choices = data.get("choices") or []
         first = choices[0] if choices else {}
         calls = (first.get("message") or {}).get("tool_calls") or []
-        name = self.surface.tool_schema["name"]
-        call = next((c for c in calls if (c.get("function") or {}).get("name") == name), None)
+        tool_calls = [
+            ToolCall(name=str(fn.get("name") or ""), input=_tool_arguments(fn.get("arguments")))
+            for fn in ((c.get("function") or {}) for c in calls)
+        ]
         return LLMResult(
-            tool_input=_tool_arguments(call["function"].get("arguments")) if call is not None else None,
+            tool_calls=tool_calls,
             usage=data.get("usage") or {},
             stop_reason=first.get("finish_reason"),
             content=choices,

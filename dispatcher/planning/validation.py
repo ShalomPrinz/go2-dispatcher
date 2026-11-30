@@ -2,16 +2,37 @@
 
 from __future__ import annotations
 
+import math
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .. import prompts
+from ..models import ToolCall
+from ..registry import Registry
 from .plan import Plan
+from .schema import TOOL_NAME
 
-__all__ = ["RejectionKind", "ROOT_LOC", "validate_tool_input", "PlanCheck", "check_reply"]
+__all__ = [
+    "RejectionKind",
+    "PlanPath",
+    "ROOT_LOC",
+    "Coercion",
+    "DroppedCall",
+    "MergedReply",
+    "merge_tool_calls",
+    "coerce_params",
+    "validate_tool_input",
+    "PlanCheck",
+    "check_reply",
+]
 
 RejectionKind = Literal["none", "schema", "horizon", "semantic", "no_tool_call", "max_tokens"]
+PlanPath = Literal["submit_plan", "skill_calls", "mixed"]
+FINAL_STATUSES = ("DONE", "ABORT", "ASK")
 
 # loc label for a pydantic error that has no location (the whole input is wrong)
 ROOT_LOC = "input"
@@ -78,20 +99,161 @@ def validate_tool_input(raw: Any, horizon: int) -> tuple[Plan | None, list[str],
     return (plan if not errors else None), errors, kind
 
 
+# --- merging the tool calls of one reply (dispatcher/docs/llm.md) -------------------------------
+
+
+class Coercion(BaseModel):
+    """One param value changed before the bounds check: ``raw`` as received, ``value`` as used."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    step: int  # 1-based position in the merged plan
+    skill: str
+    param: str
+    raw: Any
+    value: Any
+
+
+class DroppedCall(BaseModel):
+    """A tool call that did not enter the plan; ``call`` is its 1-based position among the reply's tool calls."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    call: int
+    name: str
+    reason: Literal["after_submit_plan", "final_status"]
+
+
+@dataclass
+class MergedReply:
+    tool_input: Any | None  # the plan input to validate; None if the reply has no tool call
+    plan_path: PlanPath | None
+    dropped: list[DroppedCall] = field(default_factory=list)
+    unknown: list[str] = field(default_factory=list)  # names that are neither submit_plan nor a skill
+
+
+def merge_tool_calls(calls: Sequence[ToolCall], registry: Registry) -> MergedReply:
+    """Reads the tool calls in order: a skill-named call adds one step, a submit_plan call adds its steps, sets the
+    rest of the plan and ends the sequence (dispatcher/docs/llm.md)."""
+    if not calls:
+        return MergedReply(tool_input=None, plan_path=None)
+    unknown: list[str] = []
+    skill_steps: list[dict[str, Any]] = []
+    skill_calls: list[int] = []  # positions of the skill calls, for dropping them
+    for pos, call in enumerate(calls, start=1):
+        if call.name == TOOL_NAME:
+            later = enumerate(calls[pos:], start=pos + 1)
+            dropped = [DroppedCall(call=p, name=c.name, reason="after_submit_plan") for p, c in later]
+            raw = call.input
+            if not skill_steps:
+                return MergedReply(raw, "submit_plan", dropped, unknown)
+            status = raw.get("status") if isinstance(raw, dict) else None
+            if not isinstance(raw, dict) or (isinstance(status, str) and status.strip().upper() in FINAL_STATUSES):
+                # a final status wins over the skill calls before it; a non-object input fails the schema
+                lost = [DroppedCall(call=p, name=calls[p - 1].name, reason="final_status") for p in skill_calls]
+                return MergedReply(raw, "submit_plan", lost + dropped, unknown)
+            return MergedReply(_prepend(raw, skill_steps), "mixed", dropped, unknown)
+        if registry.get(call.name) is not None:
+            skill_steps.append({"skill": call.name, "params": call.input})
+            skill_calls.append(pos)
+        else:
+            unknown.append(call.name)
+    return MergedReply({"status": "PLAN", "steps": skill_steps}, "skill_calls", [], unknown)
+
+
+def _prepend(raw: dict, skill_steps: list[dict[str, Any]]) -> dict:
+    """submit_plan input with the skill steps before its own; an integer ``replan_after`` shifts by their count."""
+    own = raw.get("steps", [])
+    merged = {**raw, "steps": skill_steps + own if isinstance(own, list) else own}
+    r = raw.get("replan_after")
+    if isinstance(r, int) and not isinstance(r, bool):
+        merged["replan_after"] = r + len(skill_steps)
+    return merged
+
+
+# --- param coercion (dispatcher/docs/loop-and-context.md) ----------------------------------------
+
+_INT_RE = re.compile(r"[+-]?\d+")
+_FLOAT_RE = re.compile(r"[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?")
+
+
+def _number(text: str) -> int | float | None:
+    t = text.strip()
+    if _INT_RE.fullmatch(t):
+        try:
+            return int(t)
+        except ValueError:  # over Python's int-string digit limit; left for the bounds check
+            return None
+    if _FLOAT_RE.fullmatch(t):
+        v = float(t)
+        return v if math.isfinite(v) else None
+    return None
+
+
+def coerce_params(tool_input: Any, registry: Registry) -> tuple[Any, list[Coercion]]:
+    """From each declared param type: a numeric string becomes an int or float for ``number``, a string is trimmed
+    for ``string`` and ``enum``. Anything else is left for the bounds check. Returns the new input and every change."""
+    steps = tool_input.get("steps") if isinstance(tool_input, dict) else None
+    if not isinstance(steps, list):
+        return tool_input, []
+    coercions: list[Coercion] = []
+    new_steps: list[Any] = []
+    for i, step in enumerate(steps, start=1):
+        skill = step.get("skill") if isinstance(step, dict) else None
+        desc = registry.get(skill) if isinstance(skill, str) else None
+        params = step.get("params") if isinstance(step, dict) else None
+        if desc is None or not isinstance(params, dict):
+            new_steps.append(step)
+            continue
+        new_params = dict(params)
+        for p, raw in params.items():
+            spec = desc.params.get(p)
+            if spec is None or not isinstance(raw, str):
+                continue
+            value: Any = _number(raw) if spec.type == "number" else raw.strip()
+            if value is not None and value != raw:
+                new_params[p] = value
+                coercions.append(Coercion(step=i, skill=desc.name, param=p, raw=raw, value=value))
+        new_steps.append({**step, "params": new_params})
+    return {**tool_input, "steps": new_steps}, coercions
+
+
+# --- the reply check ------------------------------------------------------------------------
+
+
 class PlanCheck(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     plan: Plan | None  # set iff errors is empty
     errors: list[str]
     rejection_kind: RejectionKind
+    tool_input: Any  # the merged, coerced plan input that was validated; None without a tool call
+    plan_path: PlanPath | None  # None without a tool call
+    coercions: list[Coercion]
+    dropped: list[DroppedCall]
 
 
-def check_reply(tool_input: Any | None, *, cut_off: bool, horizon: int) -> PlanCheck:
-    """Response handling then plan validation, in the order of dispatcher/docs/llm.md. ``tool_input`` is the raw
-    submit_plan input (None without the call); ``cut_off`` is true when the reply hit the token limit."""
+def check_reply(calls: Sequence[ToolCall], *, cut_off: bool, horizon: int, registry: Registry) -> PlanCheck:
+    """Response handling then plan validation, in the order of dispatcher/docs/llm.md. ``calls`` are the reply's
+    tool calls in order; ``cut_off`` is true when the reply hit the token limit."""
+    merged = merge_tool_calls(calls, registry)
+    tool_input, coercions = coerce_params(merged.tool_input, registry)
+
+    def result(plan: Plan | None, errors: list[str], kind: RejectionKind) -> PlanCheck:
+        return PlanCheck(
+            plan=plan,
+            errors=errors,
+            rejection_kind=kind,
+            tool_input=tool_input,
+            plan_path=merged.plan_path,
+            coercions=coercions,
+            dropped=merged.dropped,
+        )
+
     if cut_off:
-        return PlanCheck(plan=None, errors=[prompts.ERR_MAX_TOKENS], rejection_kind="max_tokens")
+        return result(None, [prompts.ERR_MAX_TOKENS], "max_tokens")
     if tool_input is None:
-        return PlanCheck(plan=None, errors=[prompts.ERR_NO_TOOL_CALL], rejection_kind="no_tool_call")
-    plan, errors, kind = validate_tool_input(tool_input, horizon)
-    return PlanCheck(plan=plan, errors=errors, rejection_kind=kind)
+        return result(None, [prompts.ERR_NO_TOOL_CALL], "no_tool_call")
+    if merged.unknown:
+        return result(None, [prompts.ERR_UNKNOWN_TOOL.format(name=n) for n in merged.unknown], "schema")
+    return result(*validate_tool_input(tool_input, horizon))

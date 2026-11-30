@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ..config import LLMConfig
+from ..models import ToolCall
 from .client import InfraRetry, LLMResult
 from .retry import Failure, call_with_retries, default_wait, retry_after_s, retryable_status
 from .surface import PromptSurface
@@ -99,12 +100,10 @@ class AnthropicPlanner:
         )
 
     def _result(self, resp: Any, *, latency_ms: float, total_ms: float, attempts: int) -> LLMResult:
-        """Takes the first submit_plan tool_use block, skipping thinking and text blocks; all blocks are kept
-        in ``content`` (dispatcher/docs/llm.md)."""
-        name = self.surface.tool_schema["name"]
-        block = next((b for b in resp.content if b.type == "tool_use" and b.name == name), None)
+        """Takes every tool_use block in order, whatever its name, skipping thinking and text blocks; all blocks
+        are kept in ``content`` (dispatcher/docs/llm.md)."""
         return LLMResult(
-            tool_input=block.input if block is not None else None,
+            tool_calls=[ToolCall(name=b.name, input=b.input) for b in resp.content if b.type == "tool_use"],
             usage=resp.usage.model_dump(),
             stop_reason=resp.stop_reason,
             content=[b.model_dump() for b in resp.content],

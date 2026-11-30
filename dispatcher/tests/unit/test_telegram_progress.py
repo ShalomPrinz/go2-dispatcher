@@ -171,7 +171,7 @@ def test_plan_without_results_has_no_trailing_blank_line(registry):
     async def main():
         progress = TelegramProgress(registry, interval_s=0.0)
         assert progress.open(phone.editor(0), phone.new_message)
-        progress.emit(PlanRecord(1, Plan(status="PLAN", steps=[TURN]), 1))
+        progress.emit(PlanRecord(1, Plan(status="PLAN", steps=[TURN]), 1, "submit_plan", [], []))
         await progress.close()
 
     asyncio.run(main())
