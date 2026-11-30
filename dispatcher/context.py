@@ -10,10 +10,10 @@ from typing import Any, Literal
 
 from . import prompts
 from .llm.surface import PromptSurface
-from .models import GoalMiss, ObstacleDistances, ReturnReason, RobotState, StepResult, TaskSummary
+from .models import GoalMiss, ObstacleDistances, ReturnReason, RobotState, Sighting, StepResult, TaskSummary
 from .planning.bounds import cut_message
 from .planning.budget import MotionBudget
-from .planning.plan import PlanStep
+from .planning.plan import MAX_WATCH_CLASSES, PlanStep
 from .planning.schema import plan_tool_schema
 from .registry import Registry, registry_hash
 
@@ -29,7 +29,7 @@ RemainingTag = Literal["pending", "abandoned"]
 def build_prompt_surface(registry: Registry, horizon: int) -> PromptSurface:
     """The fixed request parts for ``registry`` and ``horizon``, built once per process."""
     catalog_text = registry.catalog_text()
-    system_text, skills_text = prompts.system_blocks(horizon, catalog_text)
+    system_text, skills_text = prompts.system_blocks(horizon, MAX_WATCH_CLASSES, catalog_text)
     tool_schema = plan_tool_schema(horizon)
     return PromptSurface(
         system=(system_text, skills_text),
@@ -143,6 +143,8 @@ class Feedback:
     stop_at: int | None = None  # checkpoint
     failed: StepResult | None = None  # failure: the failed or rejected step
     failures: int = 0  # failure: failure count including it
+    hit: StepResult | None = None  # watch_hit: the step after which a stop_on class was seen
+    seen: tuple[str, ...] = ()  # watch_hit: the stop_on classes seen, in watch order
 
     @classmethod
     def plan_complete(cls) -> Feedback:
@@ -156,6 +158,11 @@ class Feedback:
     def failure(cls, steps: Sequence[PlanStep], failed: StepResult, failures: int, *, ran: int) -> Feedback:
         """``ran``: plan steps that ran, the failed one included (0 for a pre-check rejection)."""
         return cls("failure", _numbered_after(steps, ran), "abandoned", failed=failed, failures=failures)
+
+    @classmethod
+    def watch_hit(cls, hit: StepResult, seen: Sequence[str]) -> Feedback:
+        """The rest of the plan is dropped, so nothing is listed as remaining."""
+        return cls("watch_hit", hit=hit, seen=tuple(seen))
 
     def notice(self, max_failures: int) -> str:
         if self.return_reason == "checkpoint":
@@ -172,6 +179,10 @@ class Feedback:
                 f=self.failures,
                 max_failures=max_failures,
             )
+        if self.return_reason == "watch_hit":
+            assert self.hit is not None  # set by Feedback.watch_hit
+            ref = self.hit.ref
+            return prompts.notice("watch_hit", n=ref.plan_step, skill=ref.skill, classes=", ".join(self.seen))
         return prompts.notice(self.return_reason)
 
 
@@ -248,8 +259,30 @@ def executed_block(steps: Sequence[StepResult], registry: Registry, k: int) -> s
     if len(steps) > k:
         lines.append(prompts.OMITTED_ENTRIES.format(n=len(steps) - k))
         steps = steps[-k:]
-    lines.extend(render_step(sr, registry, numbered=True) for sr in steps)
+    for sr in steps:
+        lines.append(render_step(sr, registry, numbered=True))
+        watch = watch_line(sr)
+        if watch is not None:
+            lines.append(watch)
     return "\n".join(lines)
+
+
+def _sighting(target: str, s: Sighting | None) -> str:
+    if s is None:
+        return prompts.WATCH_NOT_SEEN.format(target=target)
+    angle = _num(s.angle_deg) if s.angle_deg is not None else prompts.NO_READING
+    if s.distance_m is None:
+        return prompts.WATCH_SEEN_NO_DISTANCE.format(target=target, angle=angle)
+    return prompts.WATCH_SEEN.format(target=target, angle=angle, distance=_num(s.distance_m))
+
+
+def watch_line(sr: StepResult) -> str | None:
+    """The line under a watched step: each class seen or not, or unavailable on an error; None if not watched."""
+    if sr.watch_error is not None:
+        return prompts.WATCH_UNAVAILABLE
+    if sr.watch is None:
+        return None
+    return prompts.WATCH_LINE.format(items=prompts.WATCH_SEPARATOR.join(_sighting(c, s) for c, s in sr.watch.items()))
 
 
 def remaining_block(remaining: Sequence[tuple[int, PlanStep]], tag: RemainingTag | None, registry: Registry) -> str:

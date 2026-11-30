@@ -19,6 +19,9 @@ KEYS = [
     "verification",
     "faults",
     "goal_misses",
+    "watch",
+    "watch_ms",
+    "watch_error",
 ]
 REF = StepRef(call_index=1, plan_step=1, skill="turn", params={})
 DISPATCH = StepDispatch(index=1, timeout_s=10.0, motion_cost=MotionCost())

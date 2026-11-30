@@ -45,6 +45,9 @@ __all__ = [
     "STATUS_NEEDS_MESSAGE",
     "REPLAN_ONLY_PLAN",
     "REPLAN_OUT_OF_RANGE",
+    "WATCH_ONLY_PLAN",
+    "UNKNOWN_CLASS",
+    "UNKNOWN_CLASS_SUGGEST",
     "UNKNOWN_SKILL",
     "UNKNOWN_PARAM",
     "MISSING_PARAM",
@@ -64,6 +67,12 @@ __all__ = [
     "KILL_SHUTDOWN",
     "KILL_ROBOT_SERVICE_LOST",
     "NOT_DISPATCHED_PREFIX",
+    "WATCH_LINE",
+    "WATCH_UNAVAILABLE",
+    "WATCH_SEPARATOR",
+    "WATCH_SEEN",
+    "WATCH_SEEN_NO_DISTANCE",
+    "WATCH_NOT_SEEN",
     "VERIFICATION_FAILED",
     "VERIFICATION_FAILED_DETAIL",
     "GOAL_NOT_REACHED",
@@ -92,6 +101,8 @@ Rules:
 - status ASK: the task is ambiguous, and the robot state and the results so far cannot settle it. No steps. message is required: one clarifying question for the operator. The task ends; the answer arrives as a new task, with this task and your question under "Previous task".
 - A message that is not a robot task (a greeting, small talk, a general question): status DONE. No steps. message: one sentence that replies and says what the robot can do.
 - replan_after N: stop after step N and call you again before running the rest. Use it when later steps depend on what earlier steps find. Omit it to run the whole plan.
+- watch and stop_on: optional lists of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m. A stop_on class that is seen ends the plan there and you are called again; the remaining steps are dropped. At most {max_watch} classes are used: stop_on first, then watch.
+- To search for or approach an object, plan several turns or walks with watch or stop_on rather than a detect_object step after each move.
 - If a step fails, the rest of that plan is abandoned and you are called again with the failure.
 - The motion budget limits total travel and total rotation for this task. A plan that would exceed it is rejected before any step runs.
 
@@ -105,14 +116,14 @@ Obstacle distances:
 SKILLS_HEADER = "## Skills\n"
 
 
-def system_text(horizon: int) -> str:
+def system_text(horizon: int, max_watch: int) -> str:
     """S1: ``system[0]``."""
-    return SYSTEM_TEMPLATE.format(horizon=horizon)
+    return SYSTEM_TEMPLATE.format(horizon=horizon, max_watch=max_watch)
 
 
-def system_blocks(horizon: int, catalog_text: str) -> list[str]:
+def system_blocks(horizon: int, max_watch: int, catalog_text: str) -> list[str]:
     """``[system[0], system[1]]`` = [S1, ``"## Skills\\n" + catalog``] (dispatcher/docs/loop-and-context.md)."""
-    return [system_text(horizon), SKILLS_HEADER + catalog_text]
+    return [system_text(horizon, max_watch), SKILLS_HEADER + catalog_text]
 
 
 # --- User message (dispatcher/docs/loop-and-context.md) -----------------------------------------------------------
@@ -160,12 +171,17 @@ NOTICES: dict[str, str] = {
         "{f} of {max_failures}. Revise the plan to avoid that failure, or return ABORT "
         "with a message if the task cannot be done."
     ),
+    "watch_hit": (
+        "Your previous plan stopped after step {n} ({skill}) because a stop_on class was seen: {classes}. Its "
+        "remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps."
+    ),
 }
 
 
 def notice(reason: str, **args: Any) -> str:
     """Notice for a return reason. ``checkpoint`` needs ``n``; ``failure`` needs ``n``,
-    ``skill``, ``outcome``, ``f``, ``max_failures``. Unknown reason → KeyError."""
+    ``skill``, ``outcome``, ``f``, ``max_failures``; ``watch_hit`` needs ``n``, ``skill``, ``classes``.
+    Unknown reason → KeyError."""
     return NOTICES[reason].format(**args)
 
 
@@ -194,6 +210,9 @@ STATUS_NO_STEPS = "status {status} must have no steps"
 STATUS_NEEDS_MESSAGE = "status {status} needs a message"
 REPLAN_ONLY_PLAN = "replan_after is only allowed with status PLAN"
 REPLAN_OUT_OF_RANGE = "replan_after must be between 1 and {n}"
+WATCH_ONLY_PLAN = "watch and stop_on are only allowed with status PLAN"
+UNKNOWN_CLASS = "{key}: '{name}' is not a COCO class"
+UNKNOWN_CLASS_SUGGEST = "{key}: '{name}' is not a COCO class; closest: {close}"
 
 # --- Step errors and step lines (dispatcher/docs/loop-and-context.md) -----------------------------
 
@@ -220,6 +239,14 @@ KILL_SHUTDOWN = "dispatcher shutting down"
 KILL_ROBOT_SERVICE_LOST = "stopped: the robot control service was lost"
 
 NOT_DISPATCHED_PREFIX = "- rejected before running: "
+
+# The line under a watched step (dispatcher/docs/loop-and-context.md)
+WATCH_LINE = "   watch: {items}"
+WATCH_UNAVAILABLE = "   watch: unavailable"
+WATCH_SEPARATOR = "; "
+WATCH_SEEN = "{target} {angle}° {distance} m"
+WATCH_SEEN_NO_DISTANCE = "{target} {angle}° no distance"
+WATCH_NOT_SEEN = "{target} not seen"
 
 # A failed verdict and detected faults, as the model reads them (dispatcher/docs/loop-and-context.md)
 VERIFICATION_FAILED = "verification failed"  # the failure notice's {outcome} for an ok step

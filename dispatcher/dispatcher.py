@@ -41,6 +41,7 @@ from .models import (
 )
 from .planning.bounds import cut_message, precheck
 from .planning.budget import MotionBudget
+from .planning.plan import WATCH_SKILLS
 from .planning.validation import PlanCheck, check_reply
 from .planning.verification import verify
 from .registry import Registry
@@ -542,13 +543,18 @@ class Dispatcher:
             self._record(t, pre.rejection)
             return Feedback.failure(plan.steps, pre.rejection, t.failures, ran=0)
 
+        targets = plan.watch_targets
         for i, step in enumerate(plan.steps[:stop_at], start=1):
             self._check_interrupts(t)
             ref = StepRef(call_index=t.llm_calls, plan_step=i, skill=step.skill, params=pre.filled[i - 1])
             self._check_precondition(t, ref)
-            sr = self._run_step(t, ref)
+            sr = self._run_step(t, ref, targets if step.skill in WATCH_SKILLS else ())
             if sr.is_failure:  # a failing outcome or a failed verdict (dispatcher/docs/loop-and-context.md)
                 return Feedback.failure(plan.steps, sr, t.failures, ran=i)
+            seen = sr.watch or {}
+            hits = [c for c in targets if c in plan.stop_targets and seen.get(c) is not None]
+            if hits:  # the rest of the plan is dropped (dispatcher/docs/loop-and-context.md)
+                return Feedback.watch_hit(sr, hits)
         if stop_at < len(plan.steps):
             return Feedback.checkpoint(plan.steps, stop_at)
         return Feedback.plan_complete()
@@ -570,8 +576,9 @@ class Dispatcher:
             t.emit(PreconditionFailed(failure))
             raise _TaskEnded(_Ending("PRECONDITION_FAILED", precondition=failure))
 
-    def _run_step(self, t: _Task, ref: StepRef) -> StepResult:
-        """Dispatch the step ``ref`` names. Returns its recorded result, or raises ``_TaskEnded``."""
+    def _run_step(self, t: _Task, ref: StepRef, targets: Sequence[str] = ()) -> StepResult:
+        """Dispatch the step ``ref`` names, then watch ``targets`` if it ended ok. Returns its recorded result, or
+        raises ``_TaskEnded``."""
         desc = self.registry[ref.skill]  # precheck passed, so the skill exists
         params = ref.params
         t.dispatched_count += 1
@@ -595,6 +602,11 @@ class Dispatcher:
             )
 
         check = verify(desc.expect, params, ex.response, ok=ex.outcome == "ok")
+        watch = None  # only after a step that ended ok and stopped cleanly (dispatcher/docs/loop-and-context.md)
+        stopped_ok = ex.stop_move is None or ex.stop_move.ok
+        if targets and ex.outcome == "ok" and check.verdict != "failed" and stopped_ok:
+            with self._in_phase("step"):
+                watch = self.executor.watch(targets, remaining_task_s=self._remaining_s(t), stop_event=self._stop_event)
         sr = StepResult(
             ref=ref,
             dispatch=dispatch,
@@ -606,6 +618,9 @@ class Dispatcher:
             verification=check.verdict,
             faults=check.faults,
             goal_misses=check.misses,
+            watch=watch.seen if watch is not None else None,
+            watch_ms=watch.duration_ms if watch is not None else None,
+            watch_error=watch.error if watch is not None else None,
         )
         self._record(t, sr, ex.stop_move)
 

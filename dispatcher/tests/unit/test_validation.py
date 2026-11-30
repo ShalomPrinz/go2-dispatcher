@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dispatcher.planning.plan import Plan, PlanStep
+from dispatcher.planning.plan import MAX_WATCH_CLASSES, Plan, PlanStep
 from dispatcher.planning.validation import validate_tool_input
 
 H = 5
@@ -119,3 +119,23 @@ def test_plans_never_truncated():
     raw = {"status": "PLAN", "steps": [STEP] * (H + 1)}
     validate_tool_input(raw, H)
     assert len(raw["steps"]) == H + 1
+
+
+def test_watch_classes_checked_against_coco_and_cut_to_the_limit():
+    plan, errors, kind = v({"status": "PLAN", "steps": [STEP], "watch": ["Chair", "window"], "stop_on": ["chairs"]})
+    assert plan is None and kind == "semantic"
+    assert errors == [
+        "stop_on: 'chairs' is not a COCO class; closest: chair, car, scissors",
+        "watch: 'window' is not a COCO class",
+    ]
+    _, errors, _ = v({"status": "DONE", "steps": [], "watch": ["chair"]})
+    assert errors == ["watch and stop_on are only allowed with status PLAN"]
+    # stop_on first, then watch, distinct, the first MAX_WATCH_CLASSES; never a retry
+    stop_on = ["person", "dog", "cat", "chair", "bed", "cup"]
+    plan, errors, _ = v({"status": "PLAN", "steps": [STEP], "watch": ["tv", "dog"], "stop_on": stop_on})
+    assert errors == [] and plan is not None
+    assert (
+        plan.watch_targets == ("person", "dog", "cat", "chair", "bed") and len(plan.watch_targets) == MAX_WATCH_CLASSES
+    )
+    assert plan.watch_dropped == ("cup", "tv")
+    assert plan.stop_targets == frozenset(plan.watch_targets)

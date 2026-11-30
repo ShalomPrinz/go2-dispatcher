@@ -25,6 +25,7 @@ from dispatcher.models import (
     ObstacleDistances,
     ProcessRun,
     RobotState,
+    Sighting,
     SkillError,
     SkillResponse,
     StepDispatch,
@@ -240,6 +241,26 @@ def test_after_checkpoint(registry, update_golden):
     assert "2. detect_object(target=chair) [pending]" in text
     assert "You asked to review results after step 1 of your previous plan." in text
     check_golden("context_checkpoint.txt", text, update_golden)
+
+
+def test_after_watch_hit(registry, update_golden):
+    walk = {"direction": "forward", "distance_m": 1.0}
+    turn = {"direction": "left", "angle_deg": 45}
+    unavailable = ok_step(1, "walk", walk).model_copy(
+        update={"watch_ms": 5000.0, "watch_error": SkillError(code="vision_unavailable", message="no reply")}
+    )
+    seen = {
+        "chair": Sighting(angle_deg=12.04, distance_m=1.8, confidence=0.9),
+        "dog": Sighting(angle_deg=-30, distance_m=None, confidence=0.5),
+        "person": None,
+    }
+    hit = ok_step(2, "turn", turn).model_copy(update={"watch": seen, "watch_ms": 300.0})
+    inp = make_input(llm_calls=1, steps=[unavailable, hit], feedback=Feedback.watch_hit(hit, ["chair"]))
+    text = build_user_message(inp, registry)
+    assert "1. walk(direction=forward, distance_m=1) -> ok\n   watch: unavailable\n2." in text
+    assert "   watch: chair 12.04° 1.8 m; dog -30° no distance; person not seen" in text
+    assert "## Remaining plan\n(none)" in text
+    check_golden("context_watch_hit.txt", text, update_golden)
 
 
 def test_after_failure(registry, update_golden):

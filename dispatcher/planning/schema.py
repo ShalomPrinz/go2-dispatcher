@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import get_args
 
-from .plan import PlanStatus
+from .plan import MAX_WATCH_CLASSES, PlanStatus
 
 __all__ = ["TOOL_NAME", "TOOL_REQUIRED", "STEP_REQUIRED", "plan_tool_schema"]
 
@@ -46,6 +46,19 @@ def plan_tool_schema(horizon: int) -> dict:
                     "type": "integer",
                     "minimum": 1,
                     "description": "Optional. Stop after this step number and call again before running the rest.",
+                },
+                "watch": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional, PLAN only. COCO class names to look for after each turn and walk step "
+                    "that ends ok; the result is shown under that step.",
+                },
+                "stop_on": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional, PLAN only. COCO class names that end the plan when seen after a turn "
+                    f"or walk step; also watched. stop_on, then watch: the first {MAX_WATCH_CLASSES} distinct "
+                    "classes are used.",
                 },
                 "message": {
                     "type": "string",

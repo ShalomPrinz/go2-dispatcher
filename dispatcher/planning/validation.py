@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import math
 import re
 from collections.abc import Sequence
@@ -9,6 +10,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
+
+from contract.vision import COCO_CLASSES
 
 from .. import prompts
 from ..models import ToolCall
@@ -36,6 +39,8 @@ FINAL_STATUSES = ("DONE", "ABORT", "ASK")
 
 # loc label for a pydantic error that has no location (the whole input is wrong)
 ROOT_LOC = "input"
+CLASS_SUGGESTIONS_N = 3  # as detect_object suggests for an unknown target
+CLASS_SUGGESTIONS_CUTOFF = 0.5
 
 
 def _schema_errors(e: ValidationError) -> list[str]:
@@ -62,7 +67,18 @@ def _semantic_errors(plan: Plan) -> list[str]:
             errors.append(prompts.REPLAN_ONLY_PLAN)
         elif not 1 <= plan.replan_after <= n:
             errors.append(prompts.REPLAN_OUT_OF_RANGE.format(n=n))
+    if (plan.watch or plan.stop_on) and s != "PLAN":
+        errors.append(prompts.WATCH_ONLY_PLAN)
+    for key, names in (("stop_on", plan.stop_on), ("watch", plan.watch)):
+        errors.extend(_unknown_class(key, name) for name in dict.fromkeys(names) if name not in COCO_CLASSES)
     return errors
+
+
+def _unknown_class(key: str, name: str) -> str:
+    close = difflib.get_close_matches(name, COCO_CLASSES, n=CLASS_SUGGESTIONS_N, cutoff=CLASS_SUGGESTIONS_CUTOFF)
+    if close:
+        return prompts.UNKNOWN_CLASS_SUGGEST.format(key=key, name=name, close=", ".join(close))
+    return prompts.UNKNOWN_CLASS.format(key=key, name=name)
 
 
 def validate_tool_input(raw: Any, horizon: int) -> tuple[Plan | None, list[str], RejectionKind]:

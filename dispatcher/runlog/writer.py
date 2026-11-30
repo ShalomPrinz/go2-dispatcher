@@ -165,6 +165,7 @@ class RunLog:
                     plan_path=event.plan_path,
                     coercions=[c.model_dump(mode="json") for c in event.coercions],
                     dropped=[d.model_dump(mode="json") for d in event.dropped],
+                    watch_dropped=list(event.plan.watch_dropped),
                 )
             case PlanInvalid(tool_input=tool_input, check=check):
                 is_horizon = check.rejection_kind == "horizon"

@@ -58,7 +58,7 @@ class BusyError(Exception):
 
 # --- Return reasons (dispatcher/docs/loop-and-context.md) --------------------------------------------
 
-ReturnReason = Literal["initial", "plan_complete", "checkpoint", "failure"]
+ReturnReason = Literal["initial", "plan_complete", "checkpoint", "failure", "watch_hit"]
 RequestReason = ReturnReason | Literal["schema_retry"]  # logged on llm_request (dispatcher/docs/run-log.md)
 
 
@@ -205,6 +205,22 @@ class ExecResult(Model):
         return self.process.response if self.process is not None else None
 
 
+class Sighting(Model):
+    """A watched class seen in the watch's frame (services/vision/docs/vision.md)."""
+
+    angle_deg: float | None  # positive left
+    distance_m: float | None  # None: the box bottom is at or above the horizon
+    confidence: float | None
+
+
+class WatchResult(Model):
+    """One watch after a step: every class looked for, from one frame (dispatcher/docs/loop-and-context.md)."""
+
+    seen: dict[str, Sighting | None] | None  # None (not seen) per class; the whole dict None on an error
+    duration_ms: float  # the vision ready wait and the request
+    error: SkillError | None = None  # the vision service's error; the watch is then unavailable
+
+
 # the step_result record's key order; ``process`` is flattened into it (dispatcher/docs/run-log.md)
 _STEP_RESULT_KEYS = (
     "ref",
@@ -220,6 +236,9 @@ _STEP_RESULT_KEYS = (
     "verification",
     "faults",
     "goal_misses",
+    "watch",
+    "watch_ms",
+    "watch_error",
 )
 
 
@@ -234,6 +253,9 @@ class StepResult(Model):
     verification: Verdict | None = None  # None: not dispatched, or the outcome is not ok (loop-and-context.md)
     faults: list[Fault] = []  # faults detected in the step's response; on an ok step any forces "failed"
     goal_misses: list[GoalMiss] = []  # measured keys that failed the goal check; empty unless that set "failed"
+    watch: dict[str, Sighting | None] | None = None  # None: not watched, or the watch failed (watch_error)
+    watch_ms: float | None = None  # None: not watched
+    watch_error: SkillError | None = None
 
     @model_serializer(mode="wrap")
     def _flatten_process(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:

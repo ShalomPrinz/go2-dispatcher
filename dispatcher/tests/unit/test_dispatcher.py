@@ -15,7 +15,18 @@ from dispatcher.context import build_prompt_surface
 from dispatcher.dispatcher import Dispatcher
 from dispatcher.execution.process import STDERR_TAIL_CHARS
 from dispatcher.llm.client import InfraRetry, LLMInterrupted, LLMUnavailable
-from dispatcher.models import BusyError, ExecOutcome, ObstacleDistances, Posture, RobotState, StopCause, ToolCall
+from dispatcher.models import (
+    BusyError,
+    ExecOutcome,
+    ObstacleDistances,
+    Posture,
+    RobotState,
+    Sighting,
+    SkillError,
+    StopCause,
+    ToolCall,
+    WatchResult,
+)
 from dispatcher.planning.plan import Plan, PlanStep
 from dispatcher.registry import Registry
 from dispatcher.runlog.events import TaskEnd
@@ -865,3 +876,51 @@ def test_service_loss_during_a_stop_keeps_the_stop_outcome(tmp_path, registry):
     executor = FakeExecutor([lost_step(outcome="interrupted", interrupt_cause=StopCause.OPERATOR)])
     o = Rig(tmp_path, registry, [plan(walk())], executor=executor).run()
     assert (o.outcome, o.llm_calls) == ("STOPPED", 1)
+
+
+# --- watch (dispatcher/docs/loop-and-context.md) --------------------------------------------------------------------
+
+
+def watch_plan(*steps, watch=(), stop_on=()):
+    return Plan(status="PLAN", steps=list(steps), watch=list(watch), stop_on=list(stop_on))
+
+
+def test_watch_runs_after_ok_turn_and_walk_only_and_a_stop_on_class_ends_the_plan(tmp_path, registry):
+    chair = Sighting(angle_deg=12.0, distance_m=1.8, confidence=0.9)
+    watches = [
+        WatchResult(seen={"chair": None, "person": None}, duration_ms=200.0),
+        WatchResult(seen={"chair": chair, "person": None}, duration_ms=300.0),
+    ]
+    executor = FakeExecutor([exec_result()] * 3, fresh=state("standing"), watches=watches)
+    p = watch_plan(detect(), walk(), turn(), walk(), watch=["person"], stop_on=["chair"])
+    r = Rig(tmp_path, registry, [p, done()], executor=executor)
+    o = r.run()
+    assert o.outcome == "DONE"
+    assert executor.watched == [("chair", "person")] * 2  # not after detect_object; the last walk never ran
+    assert reasons(o) == ["initial", "watch_hit"]
+    user = r.user(1)
+    assert "3. turn(direction=left, angle_deg=90) -> ok\n   watch: chair 12° 1.8 m; person not seen" in user
+    assert "## Remaining plan\n(none)" in user
+    assert prompts.notice("watch_hit", n=3, skill="turn", classes="chair") in user
+    steps = records(o, "step_result")
+    assert [(s["watch"], s["watch_ms"], s["watch_error"]) for s in steps] == [
+        (None, None, None),
+        ({"chair": None, "person": None}, 200.0, None),
+        ({"chair": chair.model_dump(), "person": None}, 300.0, None),
+    ]
+    assert records(o, "plan")[0]["watch_dropped"] == []
+
+
+def test_a_watch_error_shows_unavailable_and_is_not_a_failure(tmp_path, registry):
+    error = SkillError(code="vision_unavailable", message="VisionUnavailable: no reply within 5s")
+    executor = FakeExecutor(
+        [exec_result()] * 2, fresh=state("standing"), watches=[WatchResult(seen=None, duration_ms=5000.0, error=error)]
+    )
+    r = Rig(tmp_path, registry, [watch_plan(walk(), turn(), stop_on=["chair"]), done()], executor=executor)
+    o = r.run()
+    assert o.outcome == "DONE" and o.failures == 0
+    assert reasons(o) == ["initial", "plan_complete"]
+    assert "1. walk(direction=forward, distance_m=0.5) -> ok\n   watch: unavailable\n2." in r.user(1)
+    first = records(o, "step_result")[0]
+    assert first["watch"] is None and first["watch_ms"] == 5000.0
+    assert first["watch_error"] == {"code": "vision_unavailable", "message": "VisionUnavailable: no reply within 5s"}

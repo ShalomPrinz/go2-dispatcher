@@ -10,6 +10,7 @@ import pytest
 
 from dispatcher import operator_messages, prompts
 from dispatcher.models import PreconditionFailure, RobotState, StepRef, StepResult, TaskOutcomeCode
+from dispatcher.planning.plan import MAX_WATCH_CLASSES
 from dispatcher.transports import texts
 from tests.helpers import REPO_ROOT
 
@@ -46,6 +47,7 @@ NOTICE_ARGS = {
     "plan_complete": {},
     "checkpoint": {"n": 2},
     "failure": {"n": 2, "skill": "walk", "outcome": "error", "f": 1, "max_failures": 3},
+    "watch_hit": {"n": 2, "skill": "turn", "classes": "chair"},
 }
 
 # Texts already rendered through a function or a labelled part above.
@@ -67,6 +69,12 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
     "STATUS_NO_STEPS": {"status": "DONE"},
     "STATUS_NEEDS_MESSAGE": {"status": "ABORT"},
     "REPLAN_OUT_OF_RANGE": {"n": 3},
+    "UNKNOWN_CLASS": {"key": "watch", "name": "wall"},
+    "UNKNOWN_CLASS_SUGGEST": {"key": "stop_on", "name": "chairs", "close": "chair"},
+    "WATCH_LINE": {"items": "chair 12° 1.8 m; person not seen"},
+    "WATCH_SEEN": {"target": "chair", "angle": 12, "distance": 1.8},
+    "WATCH_SEEN_NO_DISTANCE": {"target": "chair", "angle": -30},
+    "WATCH_NOT_SEEN": {"target": "person"},
     "UNKNOWN_SKILL": {"skill": "fly", "available": "walk, turn"},
     "UNKNOWN_PARAM": {"param": "speed", "skill": "walk"},
     "MISSING_PARAM": {"param": "distance_m", "skill": "walk"},
@@ -130,7 +138,7 @@ def render_fixed_texts() -> str:
     for name in ("BUSY", "STOPPING", "NOTHING_RUNNING", "WORKING", "EMPTY_TASK"):
         parts.append((name, getattr(texts, name)))
     parts.append(('help_text("stub")', texts.help_text("stub")))
-    for i, block in enumerate(prompts.system_blocks(5, "<catalog>")):
+    for i, block in enumerate(prompts.system_blocks(5, MAX_WATCH_CLASSES, "<catalog>")):
         parts.append((f"system_blocks(5) block {i}", block))
     for module, name in ((m, n) for m in MODULES for n in m.__all__):
         value = getattr(module, name)

@@ -24,6 +24,7 @@ from dispatcher.models import (
     StateReadError,
     StopCause,
     StopMoveResult,
+    WatchResult,
 )
 from dispatcher.registry import SkillDescriptor
 from dispatcher.runlog.session import SessionInfo
@@ -149,9 +150,10 @@ class FakeExecutor:
     Records ``runs`` (kwargs dicts incl. ``skill`` and ``params``), ``kills`` (causes)
     and ``stop_moves`` (reasons). ``stop_move`` returns ok unless ``stop_move_ok=False``;
     its ``state_after`` posture is ``stop_move_posture`` (none if ``None``).
-    ``on_kill(cause)`` runs on every ``kill_current``. ``fresh_state`` returns ``fresh`` (default: standing),
-    or raises ``StateReadError`` if ``fresh_fails`` (the robot service is down); ``fresh_reads`` records each
-    read's ``start`` flag and ``streams`` each task's stream.
+    ``on_kill(cause)`` runs on every ``kill_current``. ``watch`` returns the next of ``watches`` (a
+    ``WatchResult``), or every class not seen once they run out; ``watched`` records each call's targets.
+    ``fresh_state`` returns ``fresh`` (default: standing), or raises ``StateReadError`` if ``fresh_fails`` (the
+    robot service is down); ``fresh_reads`` records each read's ``start`` flag and ``streams`` each task's stream.
     """
 
     def __init__(
@@ -163,8 +165,11 @@ class FakeExecutor:
         on_kill: Callable[[StopCause], None] | None = None,
         fresh: RobotState | None = None,
         fresh_fails: bool = False,
+        watches: Sequence[WatchResult] = (),
     ):
         self.results = list(results)
+        self.watches = list(watches)
+        self.watched: list[tuple[str, ...]] = []
         self.fresh = fresh
         self.fresh_fails = fresh_fails
         self.fresh_reads: list[bool] = []  # the ``start`` flag of each read
@@ -205,6 +210,13 @@ class FakeExecutor:
         if isinstance(item, ExecResult):
             return item
         return item(call)
+
+    def watch(self, targets: Sequence[str], *, remaining_task_s: float, stop_event: threading.Event) -> WatchResult:
+        n = len(self.watched)
+        self.watched.append(tuple(targets))
+        if n < len(self.watches):
+            return self.watches[n]
+        return WatchResult(seen=dict.fromkeys(targets), duration_ms=1.0)
 
     def kill_current(self, cause: StopCause) -> bool:
         self.kills.append(cause)

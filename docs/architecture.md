@@ -56,7 +56,7 @@ An operator sends a natural-language task over Telegram or the CLI. The LLM retu
 | Configuration and `.env` | `config.py` | [configuration.md](configuration.md) |
 | Single-instance lock | `process_lock.py` | [safety.md](safety.md) |
 
-One task, in outline: build the context from fixed slots → call the LLM → validate the plan and pre-check every step → run steps up to the model's checkpoint (or all of them), one subprocess each → call the LLM again with the reason (`plan_complete`, `checkpoint` or `failure`) → repeat until `DONE`, `ABORT`, `ASK`, or a budget or limit ends the task. The full loop is in [loop-and-context.md](../dispatcher/docs/loop-and-context.md).
+One task, in outline: build the context from fixed slots → call the LLM → validate the plan and pre-check every step → run steps up to the model's checkpoint (or all of them), one subprocess each → call the LLM again with the reason (`plan_complete`, `checkpoint`, `failure` or `watch_hit`) → repeat until `DONE`, `ABORT`, `ASK`, or a budget or limit ends the task. The full loop is in [loop-and-context.md](../dispatcher/docs/loop-and-context.md).
 
 ## Process model
 
@@ -168,15 +168,16 @@ go2-dispatcher/
 | Term | Meaning |
 |---|---|
 | Task | One operator message, carried out from receipt to a final outcome. |
-| Plan | One `submit_plan` reply: `status`, `steps`, optional `replan_after`, `message`. |
+| Plan | One `submit_plan` reply: `status`, `steps`, optional `replan_after`, `watch`, `stop_on`, `message`. |
 | Step | One skill call inside a plan. |
 | Skill | A robot capability the model can call, defined by a folder in `skills` holding its `SKILL.md` and code. |
 | Utility | `stop_move` or `read_state`: run like a skill, never offered to the model. |
 | LLM call | One request to the LLM that produced a response, valid or not. Infrastructure retries are not separate calls. |
-| Return reason | Why the dispatcher calls the LLM: `initial`, `plan_complete`, `checkpoint`, `failure`, `schema_retry`. |
+| Return reason | Why the dispatcher calls the LLM: `initial`, `plan_complete`, `checkpoint`, `failure`, `watch_hit`, `schema_retry`. |
 | Failure | A step outcome of `error`, `timeout`, `malformed`, `rejected` or `motion_budget_exceeded`. |
 | Horizon | Maximum number of steps allowed in one plan (`loop.planning_horizon`). |
 | Checkpoint | `replan_after = N`: the model asks to be called again after step N of its plan. |
+| Watch | The plan's `watch` and `stop_on` classes, looked for once after each `turn` and `walk` step that ends ok; a seen `stop_on` class ends the plan ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#watch)). |
 | Posture | `standing`, `sitting` or `unknown`, derived from sampled robot state. |
 | Stop path | Kill the running skill's process group and `stop` through the robot service; if it does not confirm within 500 ms, send `StopMove` from a fresh process. |
 | Backend | `real` (Unitree SDK over DDS, in the robot service) or `stub` (`SimRobot` in the robot service, with fault injection). |

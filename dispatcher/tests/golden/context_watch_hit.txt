@@ -1,0 +1,27 @@
+## Previous task
+(none)
+
+## Robot
+Posture: standing
+Obstacles (m): front 1.23, left 0.6, right 0
+
+## Task
+Walk forward, then  find the chair
+
+## Budget
+Travel: 0 of 10 m used
+Rotation: 0 of 720 deg used
+Failures: 0 of 3
+Model calls: 1 of 20
+
+## Executed so far
+1. walk(direction=forward, distance_m=1) -> ok
+   watch: unavailable
+2. turn(direction=left, angle_deg=45) -> ok
+   watch: chair 12.04° 1.8 m; dog -30° no distance; person not seen
+
+## Remaining plan
+(none)
+
+## Notice
+Your previous plan stopped after step 2 (turn) because a stop_on class was seen: chair. Its remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps.

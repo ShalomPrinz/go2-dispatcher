@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from ..models import ExecResult, RobotState, StopCause, StopMoveResult
+from ..models import ExecResult, RobotState, StopCause, StopMoveResult, WatchResult
 from ..registry import SkillDescriptor
 from .executor import Executor
 
@@ -33,6 +33,11 @@ class SkillExecutor(Protocol):
     ) -> ExecResult: ...
 
     def kill_current(self, cause: StopCause) -> bool: ...
+
+    def watch(self, targets: Sequence[str], *, remaining_task_s: float, stop_event: threading.Event) -> WatchResult:
+        """One vision request for ``targets`` after a step, within ``remaining_task_s``; never raises
+        (dispatcher/docs/loop-and-context.md)."""
+        ...
 
     def stop_move(self, reason: StopCause) -> StopMoveResult:
         """The stop path: the service's ``stop``, else the fallback ``stop_move`` process; never raises."""

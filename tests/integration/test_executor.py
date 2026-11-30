@@ -374,3 +374,11 @@ def test_vision_service_started_restarted_and_stopped(executor, registry):
     with pytest.raises(ProcessLookupError):
         os.kill(second, 0)
     assert not os.path.exists(vision_socket_path(os.getpid()))
+
+
+def test_watch_starts_the_vision_service_and_answers_every_class(executor):
+    """One request for all classes, in the plan's order; the stub world decides what is seen."""
+    res = executor.watch(["person", "chair"], remaining_task_s=LONG_REMAINING_S, stop_event=threading.Event())
+    assert res.error is None, res
+    assert res.seen is not None and list(res.seen) == ["person", "chair"]
+    assert res.duration_ms > 0

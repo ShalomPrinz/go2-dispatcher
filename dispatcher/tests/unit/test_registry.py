@@ -9,6 +9,7 @@ import pytest
 
 from contract.policy import SkillPolicy
 from dispatcher.models import RegistryError
+from dispatcher.planning.plan import MAX_WATCH_CLASSES
 from dispatcher.planning.schema import plan_tool_schema
 from dispatcher.prompts import system_text
 from dispatcher.registry import Registry, registry_hash
@@ -92,14 +93,14 @@ def test_registry_hash_stable_and_horizon_sensitive():
     cat = Registry.load(SKILLS_DIR).catalog_text()
 
     def h(horizon, sys=None):
-        return registry_hash(sys or system_text(horizon), cat, plan_tool_schema(horizon))
+        return registry_hash(sys or system_text(horizon, MAX_WATCH_CLASSES), cat, plan_tool_schema(horizon))
 
     h1 = h(5)
     assert h1 == h(5)
     assert len(h1) == 16 and all(c in "0123456789abcdef" for c in h1)
     assert h1 != h(3)
     # the schema alone (maxItems) changes the hash
-    assert h1 != registry_hash(system_text(5), cat, plan_tool_schema(3))
+    assert h1 != registry_hash(system_text(5, MAX_WATCH_CLASSES), cat, plan_tool_schema(3))
     assert h1 != h(5, sys="other")
 
 

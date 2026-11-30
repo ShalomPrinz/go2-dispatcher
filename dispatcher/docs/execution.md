@@ -14,12 +14,13 @@ Each part has one job and is tested without the others.
 | `ControlLink` | `control.py` | The dispatcher's one control connection to the robot service and its lock: `open()` (start-up, raises `RobotServiceError`), `arm`, `disarm`, `ping`, `stop` (each raises `ServiceLost(reason)` when the connection cannot be used), `close()`. |
 | `StopPath` | `stop_path.py` | Every stop the executor sends, each returning one `StopMoveResult` and never raising: `stop(reason, kill)`, `after_kill(kill, lost)`, `disarm()`, `lost(service_error, t0, kill)`, `fallback(...)`. |
 | `step_outcome` | `outcome.py` | A started step's `StepVerdict` (outcome, interrupt cause, error code and message) from its kill cause, the service loss and the skill's reply. |
-| `Executor` | `executor.py` | Receives the parts and runs one step: arm, spawn, watch, stop or disarm, outcome. Also the `SkillExecutor` methods the loop calls (`kill_current`, `stop_move`, `fresh_state`, `state_stream`, `close`). |
+| `Executor` | `executor.py` | Receives the parts and runs one step: arm, spawn, watch, stop or disarm, outcome. Also the `SkillExecutor` methods the loop calls (`kill_current`, `stop_move`, `fresh_state`, `state_stream`, `watch`, `close`). |
+| `look` | `watch.py` | The watch after a step: the vision ready wait, then one `detect_many` request for the plan's watch set; returns a `WatchResult` and never raises ([loop-and-context.md](loop-and-context.md#watch)). |
 | `build_executor(cfg, cwd)` | `dispatcher/app.py` | Wires the parts; `cwd` defaults to `cfg.base_dir`. The composition root ([running.md](../../docs/running.md#design-decisions)) also holds `read_robot_state(cfg)` (the `read_state` utility) for `go2 state`. |
 
 `SkillExecutor` and `StreamHandle` (the protocols the loop and its fakes use) are in `dispatcher/execution/__init__.py`. The supervisors (`supervisor.py`, `robot_service.py`, `vision_service.py`) and the state stream (`state_stream.py`) are in the same package ([running.md](../../docs/running.md#design-decisions)).
 
-Starting values: `POLL_INTERVAL_S` 0.05 s (watch-loop period, `executor.py`), `LIVENESS_PERIOD_S` 0.5 s and `STOP_WAIT_S` 0.5 s (`control.py`, both *tunable*), `READER_JOIN_TIMEOUT_S` 2 s and `STDERR_TAIL_CHARS` 2000 (`process.py`).
+Starting values: `POLL_INTERVAL_S` 0.05 s (watch-loop period, `executor.py`), `REPLY_WAIT_S` 5 s (the plan watch's reply wait, `watch.py`, *tunable*), `LIVENESS_PERIOD_S` 0.5 s and `STOP_WAIT_S` 0.5 s (`control.py`, both *tunable*), `READER_JOIN_TIMEOUT_S` 2 s and `STDERR_TAIL_CHARS` 2000 (`process.py`).
 
 ## A step
 

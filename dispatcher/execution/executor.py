@@ -10,12 +10,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from contract.env import VISION_SOCKET
 from contract.faults import ROBOT_FAULTS, SKILL_FAULTS, RobotFault, write_fault
 from services.robot.protocol import MAX_TIMEOUT_S
 
 from .. import prompts
 from ..config import Config
-from ..models import ExecResult, RobotState, StopCause, StopMoveResult
+from ..models import ExecResult, RobotState, StopCause, StopMoveResult, WatchResult
 from ..registry import SkillDescriptor
 from .control import LIVENESS_PERIOD_S, ControlLink, ServiceLost
 from .env import ChildEnv
@@ -26,6 +27,7 @@ from .robot_service import RobotSupervisor
 from .state_stream import StateStream
 from .stop_path import StopPath
 from .vision_service import VisionSupervisor
+from .watch import look
 
 if TYPE_CHECKING:
     from ..runlog.sinks import Observer
@@ -151,6 +153,9 @@ class Executor:
             process=run,
             stop_move=stop,
         )
+
+    def watch(self, targets: Sequence[str], *, remaining_task_s: float, stop_event: threading.Event) -> WatchResult:
+        return look(self.vision, self._env.for_service()[VISION_SOCKET], targets, stop_event, remaining_task_s)
 
     def _write_robot_fault(self, kind: str) -> None:
         """Put ``kind`` in the stub fault file for the next arm; faults are stub-only (config-validated)."""

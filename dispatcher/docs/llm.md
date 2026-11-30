@@ -89,7 +89,7 @@ Sonnet 5.5 returns HTTP 400 for three things an earlier design relied on. A 400 
 - A `submit_plan` with a final status (`DONE`, `ABORT`, `ASK`) after skill calls: the skill calls are dropped and the final status wins. A final status is only possible through `submit_plan`.
 - Skill calls only: the plan is `status PLAN` with those steps, no `replan_after` and no `message`. Text blocks in the reply are logged in `llm_response.content` only.
 
-The `plan` record carries how the plan was made (`plan_path`: `submit_plan`, `skill_calls` or `mixed`), every param coercion and every dropped call with its reason ([run-log.md](run-log.md#plan)). An invalid reply logs the merged input as `plan_invalid.tool_input`.
+The `plan` record carries how the plan was made (`plan_path`: `submit_plan`, `skill_calls` or `mixed`), every param coercion and every dropped call with its reason ([run-log.md](run-log.md#plan)). An invalid reply logs the merged input as `plan_invalid.tool_input`. A plan made only of skill calls has no `watch` or `stop_on`; a `mixed` plan takes them from its `submit_plan` part ([loop-and-context.md](loop-and-context.md#watch)).
 
 All content blocks, `usage` (verbatim), `stop_reason`, latency, attempts, `response_id` and `request_id` are logged in the `llm_response` record ([run-log.md](run-log.md)). A reply with `stop_reason = "refusal"` (Sonnet 5.5 safety classifiers) has no tool call, so it is handled as `no_tool_call`; there is no special handling and no fallback model.
 
