@@ -74,4 +74,4 @@ def test_motion_costs():
     assert turn.POLICY.motion_cost({"direction": "left", "angle_deg": 90}) == MotionCost(rotation_deg=90)
     for mod in (sit, stand, stretch, detect_object):
         assert mod.POLICY.motion_cost({}) == MotionCost()
-    assert detect_object.POLICY.context_observations == ("object_found", "bearing_deg", "distance_m", "confidence")
+    assert detect_object.POLICY.context_observations == ("object_found", "angle_deg", "distance_m", "confidence")

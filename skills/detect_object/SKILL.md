@@ -18,7 +18,7 @@ Locating an object ahead.
 None.
 
 ## Effect
-Reports whether the target is visible and, if so, its `bearing_deg` (degrees to `turn`: + left, - right; drop the sign) and `distance_m`, metres along the floor from the camera to its base. 0.74 means 0.74 m or closer: you are at the object, do not walk toward it. Not seeing it is not an error.
+If the target is seen, reports its `angle_deg` (degrees to `turn`: + left, - right; drop the sign; 0 = straight ahead, do not turn) and `distance_m`, metres along the floor from the camera to its base. 0.74 means 0.74 m or closer: you are at the object, do not walk toward it. Not seeing it is not an error.
 
 ## Limits
-Cannot see under, very close to or behind the camera. A target lost right after walking toward it was most likely reached or passed. Turn less for close objects off to the side. To approach, walk at most `distance_m` minus 0.3 m, then look again. Non-COCO targets fail with suggestions. `distance_m` reads too far for objects on a table or shelf, is null when the base is off the visible floor, and loses accuracy with range.
+Blind under, very close to and behind the camera. A target lost just after walking toward it was likely reached or passed. Turn less for close objects off to the side. To approach, walk at most `distance_m` minus 0.3 m, then look again. Non-COCO targets fail with suggestions. `distance_m` reads too far for objects on a table or shelf, is null if the base is off the visible floor, and loses accuracy with range.

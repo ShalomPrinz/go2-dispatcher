@@ -266,17 +266,17 @@ def test_stretch_while_sitting_fails(tmp_path, svc):
 
 
 def test_detect_follows_the_pose(tmp_path):
-    """A chair behind the camera at the start is ahead after a left turn (pose kept in the state file)."""
-    world = stub_env(tmp_path, objects={"chair": {"x": 0.0, "y": 1.2}})
+    """A chair behind the camera at the start is ahead, to the left, after a left turn (pose kept in the state file)."""
+    world = stub_env(tmp_path, objects={"chair": {"x": -0.5, "y": 1.2}})
     with robot.running(world) as svc, vision.running(svc.env) as env:
         assert run_ok("detect_object", {"target": "chair"}, env).observations["object_found"] is False
         turned = run_ok("turn", {"direction": "left", "angle_deg": 90}, svc.arm(env)).state_after
         assert turned is not None and turned.imu_rpy == pytest.approx([0.0, 0.0, 1.6])  # 16 commands of 0.1 rad
         resp = run_ok("detect_object", {"target": "  Chair "}, env)
     obs = resp.observations
-    assert set(obs) == {"target", "object_found", "bearing_deg", "distance_m", "confidence"}
+    assert set(obs) == {"target", "object_found", "angle_deg", "distance_m", "confidence"}
     assert (obs["target"], obs["object_found"]) == ("chair", True)
-    assert obs["bearing_deg"] == pytest.approx(-2.2, abs=0.05)  # yaw 1.6 rad is past 90°: the chair is to the right
+    assert obs["angle_deg"] == pytest.approx(27.0, abs=0.2)  # outside the ±20° dead zone; + is left
     assert obs["distance_m"] == pytest.approx(0.9, abs=0.05)  # lens 0.3 m ahead of the body, chair 1.2 m ahead
 
 

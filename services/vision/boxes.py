@@ -1,4 +1,4 @@
-"""Turn a detection box into bearing and ground-plane distance, shared by the real and stub detectors
+"""Turn a detection box into angle and ground-plane distance, shared by the real and stub detectors
 (services/vision/docs/vision.md). Standard library and services.vision.protocol only."""
 
 from __future__ import annotations
@@ -9,7 +9,8 @@ from services.vision.protocol import DetectResult
 
 CONFIDENCE_DECIMALS = 2
 DISTANCE_DECIMALS = 2
-BEARING_DECIMALS = 1
+ANGLE_DECIMALS = 1
+DEAD_ZONE_DEG = 20.0  # an angle closer to the camera axis than this is reported as 0 (tunable)
 
 # Camera model, calibrated on 1920x1080 frames; other sizes scale by frame height / REF_HEIGHT_PX (rows) and
 # frame width / REF_WIDTH_PX (columns).
@@ -40,10 +41,11 @@ def bottom_row_px(distance_m: float, frame_height_px: float) -> float:
     return CY_PX * s + F_PX * s * math.tan(math.atan(CAM_HEIGHT_M / distance_m) - PITCH_RAD)
 
 
-def bearing_deg(cx_px: float, frame_width_px: float) -> float:
-    """Degrees from the camera axis to a box centre column, positive to the left; never -0.0."""
+def angle_deg(cx_px: float, frame_width_px: float) -> float:
+    """Degrees from the camera axis to a box centre column, positive to the left; 0.0 inside the dead zone."""
     s = frame_width_px / REF_WIDTH_PX
-    return round(math.degrees(math.atan((CX_PX * s - cx_px) / (F_PX * s))), BEARING_DECIMALS) + 0.0
+    angle = round(math.degrees(math.atan((CX_PX * s - cx_px) / (F_PX * s))), ANGLE_DECIMALS)
+    return 0.0 if abs(angle) < DEAD_ZONE_DEG else angle
 
 
 def classify_box(
@@ -53,7 +55,7 @@ def classify_box(
     distance = floor_distance_m(y2_px, frame_height_px)
     return DetectResult(
         found=True,
-        bearing_deg=bearing_deg(cx_px, frame_width_px),
+        angle_deg=angle_deg(cx_px, frame_width_px),
         distance_m=None if distance is None else round(distance, DISTANCE_DECIMALS),
         confidence=round(confidence, CONFIDENCE_DECIMALS),
     )

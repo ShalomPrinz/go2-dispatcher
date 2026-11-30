@@ -38,7 +38,7 @@ def project(pose: Pose, obj: WorldObject) -> DetectResult:
     h_frac = min(1.0, max(0.0, min(y2, CAMERA_HEIGHT_PX) - y1) / CAMERA_HEIGHT_PX)
     if h_frac < MIN_BOX_H:
         return DetectResult(found=False)
-    cx_px = boxes.CX_PX - boxes.F_PX * (left / depth)  # positive bearing (left) -> small column
+    cx_px = boxes.CX_PX - boxes.F_PX * (left / depth)  # positive angle (left) -> small column
     return boxes.classify_box(
         cx_px, y2, CAMERA_WIDTH_PX, CAMERA_HEIGHT_PX, CONFIDENCE_MIN + (CONFIDENCE_MAX - CONFIDENCE_MIN) * h_frac
     )

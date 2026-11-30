@@ -46,7 +46,7 @@ class VisionUnavailable(DetectorError):
 @dataclass
 class DetectResult:
     found: bool
-    bearing_deg: float | None = None  # degrees from the camera axis to the box centre, positive left, 0.1 resolution
+    angle_deg: float | None = None  # degrees from the camera axis to the box centre, positive left, 0 in the dead zone
     distance_m: float | None = None  # metres along the floor from the lens; null at or above the horizon
     confidence: float | None = None
 
@@ -94,11 +94,11 @@ def parse_reply(reply: dict) -> DetectResult:
         if "error" in reply:
             error = reply["error"]
             raise ServiceError(ErrorCode(error["code"]), str(error["message"]))
-        if "position" in reply:
-            raise ValueError("reply has position, not bearing_deg: the vision service is out of date")
+        if "position" in reply or "bearing_deg" in reply:
+            raise ValueError("reply has position or bearing_deg, not angle_deg: the vision service is out of date")
         result = DetectResult(**reply)
-        if result.found and not (_is_real(result.bearing_deg) and _is_real(result.confidence)):
-            raise ValueError("a found result needs bearing_deg and confidence")
+        if result.found and not (_is_real(result.angle_deg) and _is_real(result.confidence)):
+            raise ValueError("a found result needs angle_deg and confidence")
         if result.distance_m is not None and not isinstance(result.distance_m, (int, float)):
             raise ValueError("distance_m must be a number or null")
         return result
