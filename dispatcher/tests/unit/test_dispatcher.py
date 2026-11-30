@@ -591,7 +591,8 @@ def test_robot_state(tmp_path, registry):
     )
     r.run("sit down")
     assert "Posture: standing\nObstacles (m): unavailable" in r.user(0)
-    assert "Posture: sitting\nObstacles (m): front 0.4, back no reading" in r.user(1)  # the step's state_after
+    # the step's state_after
+    assert "Posture: sitting\nObstacles (m): front 0.4, left no reading, right no reading" in r.user(1)
     o = r.run("walk")
     assert "Posture: standing\nObstacles (m): unavailable" in r.user(2)  # the fresh read, not the last state
     assert "Posture: unknown\nObstacles (m): unavailable" in r.user(3)  # killed step without state_after

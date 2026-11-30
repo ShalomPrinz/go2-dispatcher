@@ -202,8 +202,8 @@ The pump makes one Telegram call (an edit or a new message) at a time, at most o
 While the task's [state stream](#robot-service) runs, the last line of the newest progress message shows the robot's latest state:
 
 ```
-🟢 Robot: link up | standing | 0.42 m/s, turn 12 deg/s | obstacles m F 1.2 B - L 0.8 R 2.0
-🔴 Robot: link down | standing | 0.42 m/s, turn 12 deg/s | obstacles m F 1.2 B - L 0.8 R 2.0
+🟢 Robot: link up | standing | 0.42 m/s, turn 12 deg/s | obstacles m F 1.2 L 0.8 R 2.0
+🔴 Robot: link down | standing | 0.42 m/s, turn 12 deg/s | obstacles m F 1.2 L 0.8 R 2.0
 ```
 
 | Part | Content |
@@ -211,7 +211,7 @@ While the task's [state stream](#robot-service) runs, the last line of the newes
 | link | `🟢 Robot: link up`, or `🔴 Robot: link down` when the service sees no state messages; the rest is then the last sample before the gap |
 | posture | `RobotState.posture` |
 | motion | ground speed `hypot(vx, vy)` in m/s, 2 decimals, and `yaw_speed` in deg/s, whole degrees; `speed n/a` without `velocity` |
-| obstacles | nearest obstacle per direction from `obstacle_m` (front, back, left, right), metres to 0.1; `-` for a direction without a reading, `obstacles n/a` without `obstacle_m` ([robot.md](../services/robot/docs/robot.md)) |
+| obstacles | nearest obstacle per direction from `obstacle_m` (front, left, right), metres to 0.1; `-` for a direction without a reading, `obstacles n/a` without `obstacle_m` ([robot.md](../services/robot/docs/robot.md)) |
 
 Before the first sample it reads `🟢 Robot: link up | no state yet`. The line is rendered by `robot_line` in `dispatcher/transports/telegram_progress.py`. It is not a `PROGRESS_*` fixed text: it is never compared across runs and never reaches the model. The progress keeps only the latest sample and link, and wakes the sender only when the rendered line changed, so a robot at rest causes no edits. When a new round starts, the line moves to the new message and leaves the older one. At `task_end` the line is removed and later samples are dropped, so the final text holds only the task's lines, with no state frozen at an arbitrary moment. There is no line between tasks, and none when the task has no log file (no stream then).
 

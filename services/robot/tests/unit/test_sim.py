@@ -162,9 +162,7 @@ def test_obstacle_ray_cast_follows_the_pose(state, monkeypatch):
 
 def test_obstacle_inside_a_disc_is_zero_in_every_measured_direction(state, monkeypatch):
     monkeypatch.setenv(STUB_OBJECTS, json.dumps({"chair": {"x": 0.1, "y": 0.0}}))
-    assert sim_backend.sample_state().obstacle_m == ObstacleDistances(
-        front=0.0, left=0.0, right=0.0
-    )  # back is never measured
+    assert sim_backend.sample_state().obstacle_m == ObstacleDistances(front=0.0, left=0.0, right=0.0)
 
 
 # --- state fields and robot faults (services/robot/docs/service.md#fault-injection) ------------------------------
@@ -175,7 +173,7 @@ def test_nominal_samples_match_the_robot_and_the_posture_rule(state):
         stub_state.reset(posture, state)
         s = sim_backend.sample_state()
         assert s.posture == posture == real.derive_posture(s.body_height, s.mode)
-        assert (s.imu_rpy, s.foot_force, s.gait_type, s.error_code) == ([0.0] * 3, [0.0] * 4, 0, sim_backend.ERROR_CODE)
+        assert (s.imu_rpy, s.gait_type, s.error_code) == ([0.0] * 3, 0, sim_backend.ERROR_CODE)
     assert sim_backend.sample_state().mode == sim_backend.MODE_SITTING
     stub_state.reset("standing", state)
     assert sim_backend.sample_state().mode == sim_backend.MODE_STANDING == 0  # measured on the robot

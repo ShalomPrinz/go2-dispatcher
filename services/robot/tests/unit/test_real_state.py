@@ -29,7 +29,6 @@ def msg(**overrides):
         velocity=[0.0, 0.0, 0.0],
         yaw_speed=0.0,
         imu_state=SimpleNamespace(rpy=[0.0, 0.0, 0.1]),
-        foot_force=[10, 11, 12, 13],
         error_code=0,
     )
     fields.update(overrides)
@@ -65,9 +64,8 @@ def test_full_message_maps():
     assert (state.backend, state.posture) == ("real", "standing")
     assert state.position == [1.0, 2.0, 0.3]
     assert state.imu_rpy == [0.0, 0.0, 0.1]
-    assert state.foot_force == [10.0, 11.0, 12.0, 13.0]
     assert (state.mode, state.error_code) == (1, 0)
-    assert state.obstacle_m == ObstacleDistances(front=0.75, left=0.4, right=0.65)  # back is never known
+    assert state.obstacle_m == ObstacleDistances(front=0.75, left=0.4, right=0.65)
     assert state.range_info_raw == [0.75, 0.4, 0.65]
 
 
@@ -103,7 +101,7 @@ def test_missing_attributes_are_none():
         ("body_height", math.nan),
         ("position", [1.0, math.nan, 0.3]),
         ("position", [1.0, 2.0]),
-        ("foot_force", None),
+        ("velocity", None),
         ("mode", math.inf),
         ("mode", True),
         ("yaw_speed", "fast"),

@@ -44,7 +44,6 @@ MODE_STANDING = 0
 MODE_SITTING = 5  # lieDown in Unitree's sport mode list, unverified
 GAIT_TYPE = 0
 ERROR_CODE = 100  # reported in every standing sample on the robot; meaning undocumented
-FOOT_FORCE = (0.0, 0.0, 0.0, 0.0)  # rt/sportmodestate reports zeros on the robot
 # Fallen condition (services/robot/docs/service.md): on its side, the sport mode damped; all unverified (tunable).
 FALLEN_ROLL_RAD = math.pi / 2
 FALLEN_BODY_HEIGHT_M = 0.10
@@ -227,7 +226,6 @@ def sample_state() -> RobotState:
         velocity=[vx * cos - vy * sin, vx * sin + vy * cos, 0.0],
         yaw_speed=vyaw,
         imu_rpy=[roll, 0.0, pose.yaw],
-        foot_force=list(FOOT_FORCE),
         error_code=ERROR_CODE,
         obstacle_m=obstacle_distances(pose, objects()),
     )

@@ -244,7 +244,7 @@ def test_robot_line():
         obstacle_m=ObstacleDistances(front=1.234, left=0.8),
     )
     assert robot_line("up", walking) == (
-        "🟢 Robot: link up | standing | 0.50 m/s, turn 11 deg/s | obstacles m F 1.2 B - L 0.8 R -"
+        "🟢 Robot: link up | standing | 0.50 m/s, turn 11 deg/s | obstacles m F 1.2 L 0.8 R -"
     )
     assert robot_line("down", walking).startswith("🔴 Robot: link down | standing |")
     bare = RobotState(t=0.0, backend="stub", posture="sitting")

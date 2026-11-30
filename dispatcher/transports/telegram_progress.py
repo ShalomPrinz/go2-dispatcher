@@ -77,7 +77,7 @@ def robot_line(link: Link, state: RobotState | None) -> str:
     if o is None:
         parts.append("obstacles n/a")
     else:
-        parts.append(f"obstacles m F {_metres(o.front)} B {_metres(o.back)} L {_metres(o.left)} R {_metres(o.right)}")
+        parts.append(f"obstacles m F {_metres(o.front)} L {_metres(o.left)} R {_metres(o.right)}")
     return " | ".join(parts)
 
 

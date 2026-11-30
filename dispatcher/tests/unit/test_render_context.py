@@ -356,7 +356,11 @@ def test_schema_retry_appends_rejection(registry, update_golden):
 
 
 def test_robot_block_obstacles():
-    assert robot_block(STANDING) == ("Posture: standing\nObstacles (m): front 1.23, back no reading, left 0.6, right 0")
+    assert robot_block(STANDING) == "Posture: standing\nObstacles (m): front 1.23, left 0.6, right 0"
+    no_left = RobotState(
+        t=0.0, backend="stub", posture="standing", obstacle_m=ObstacleDistances(front=1.234, right=0.0)
+    )
+    assert robot_block(no_left) == "Posture: standing\nObstacles (m): front 1.23, left no reading, right 0"
     no_obstacles = RobotState(t=0.0, backend="stub", posture="sitting")
     assert robot_block(no_obstacles) == "Posture: sitting\nObstacles (m): unavailable"
     assert robot_block(None) == "Posture: unknown\nObstacles (m): unavailable"

@@ -221,7 +221,6 @@ def robot_block(state: RobotState | None) -> str:
     else:
         obstacle_line = prompts.OBSTACLES_TEMPLATE.format(
             front=_distance(obstacles.front),
-            back=_distance(obstacles.back),
             left=_distance(obstacles.left),
             right=_distance(obstacles.right),
         )

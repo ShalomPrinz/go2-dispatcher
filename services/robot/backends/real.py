@@ -130,8 +130,7 @@ class RangeInfoSource:
 
 
 def derive_obstacles(raw: list[float | None] | None) -> ObstacleDistances | None:
-    """`range_info` [front, left, right] -> per-direction metres; <= 0, above RANGE_INFO_MAX_M or None -> None.
-    `back` is always None: the topic has no back value."""
+    """`range_info` [front, left, right] -> per-direction metres; <= 0, above RANGE_INFO_MAX_M or None -> None."""
     if raw is None:
         return None
     front, left, right = (d if d is not None and 0 < d <= RANGE_INFO_MAX_M else None for d in raw)
@@ -167,7 +166,6 @@ def state_from_msg(msg, range_info: RangeInfoSource | None = None) -> RobotState
         velocity=_floats(getattr(msg, "velocity", None), 3),
         yaw_speed=_float(getattr(msg, "yaw_speed", None)),
         imu_rpy=_floats(getattr(imu, "rpy", None), 3),
-        foot_force=_floats(getattr(msg, "foot_force", None), 4),
         error_code=_int(getattr(msg, "error_code", None)),
         obstacle_m=derive_obstacles(range_info_raw),
         range_info_raw=range_info_raw,

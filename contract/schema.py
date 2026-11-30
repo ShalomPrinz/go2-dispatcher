@@ -53,7 +53,6 @@ class ObstacleDistances:
     __pydantic_config__ = _FORBID_EXTRA
 
     front: float | None = None
-    back: float | None = None
     left: float | None = None
     right: float | None = None
 
@@ -72,7 +71,6 @@ class RobotState:
     velocity: list[float] | None = None  # [vx, vy, vz]
     yaw_speed: float | None = None
     imu_rpy: list[float] | None = None  # [roll, pitch, yaw] radians
-    foot_force: list[float] | None = None  # 4 values
     error_code: int | None = None
     obstacle_m: ObstacleDistances | None = None  # derived from range_info_raw on the real backend
     range_info_raw: list[float | None] | None = (
