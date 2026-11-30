@@ -12,6 +12,8 @@ from dispatcher.config import Provider
 from dispatcher.runlog.format import FILE_TIME_FORMAT, INDEX_FILE, STREAM_SUFFIX, TOKEN_KEYS
 
 REPLAN_TYPES = frozenset({"plan_complete", "checkpoint", "failure"})
+# anthropic usage keys added to input_tokens for the uncached-equivalent input (dispatcher/docs/run-log.md)
+CACHE_INPUT_KEYS = ("cache_read_input_tokens", "cache_creation_input_tokens")
 INDEX_REQUIRED = ("file", "ts_start", "outcome", "provider", "model", "registry_hash")
 TS_FILE_PREFIX_LEN = 15  # YYYYMMDDTHHMMSS at the start of a task log's name
 
@@ -42,7 +44,8 @@ class Call:
     reason: str
     total_ms: float
     latency_ms: float
-    input_tokens: float | None
+    input_tokens: float | None  # the provider's input count; for anthropic only the uncached part
+    equiv_input_tokens: float | None  # the whole prompt: input_tokens plus the cache reads and writes
     output_tokens: float | None
 
 
@@ -68,6 +71,12 @@ def _token(usage: Any, key: str | None) -> float | None:
     return float(value) if value is not None else None
 
 
+def _equiv_input(usage: Any, provider: str, input_tokens: float | None) -> float | None:
+    if input_tokens is None or provider != "anthropic":
+        return input_tokens
+    return input_tokens + sum(_token(usage, key) or 0.0 for key in CACHE_INPUT_KEYS)
+
+
 def _parse_task(records: list[dict[str, Any]], provider: str, skills: SkillSets) -> Task:
     """Raises ``Skip``, or a lookup or type error when a record lacks a field."""
     input_key, output_key = TOKEN_KEYS.get(cast(Provider, provider), (None, None))
@@ -90,12 +99,14 @@ def _parse_task(records: list[dict[str, Any]], provider: str, skills: SkillSets)
             retries += 1
         elif kind == "llm_response":
             usage = rec["usage"]
+            input_tokens = _token(usage, input_key)
             calls.append(
                 Call(
                     reason=reasons[rec["call_index"]],
                     total_ms=float(rec["total_ms"]),
                     latency_ms=float(rec["latency_ms"]),
-                    input_tokens=_token(usage, input_key),
+                    input_tokens=input_tokens,
+                    equiv_input_tokens=_equiv_input(usage, provider, input_tokens),
                     output_tokens=_token(usage, output_key),
                 )
             )

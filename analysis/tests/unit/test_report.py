@@ -47,6 +47,7 @@ def write_task(
     model: str = "m1",
     registry_hash: str = "h1",
     indexed: bool = True,
+    provider: str = "openrouter",
 ) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     file = f"{name}.jsonl"
@@ -59,7 +60,7 @@ def write_task(
             "ts_start": ts,
             "outcome": outcome,
             "condition": "",
-            "provider": "openrouter",
+            "provider": provider,
             "model": model,
             "registry_hash": registry_hash,
         }
@@ -92,7 +93,7 @@ def test_first_call_is_initial_and_later_calls_are_everything_else(tmp_path):
     assert g.first_call.count == 1
     assert g.first_call.total.median == 5000.0  # the operator waits through the retry
     assert g.first_call.median_latency_ms == 2000.0
-    assert g.first_call.median_input_tokens == 100  # openrouter's prompt_tokens
+    assert g.first_call.median_input_tokens == g.first_call.median_equiv_input_tokens == 100  # prompt_tokens
     assert g.later_calls.count == 2
     assert g.later_calls.total.median == 6000.0
     assert g.later_calls.max_total_ms == 9000.0
@@ -102,6 +103,28 @@ def test_first_call_is_initial_and_later_calls_are_everything_else(tmp_path):
     assert g.by_type["checkpoint"].count == 0
     assert g.all_calls.count == 3
     assert (g.calls_per_task.median, g.replans_per_task.median, g.retries_total) == (3, 1, 1)  # schema_retry no replan
+
+
+def test_anthropic_equivalent_input_adds_cache_tokens_and_openrouter_is_unchanged(tmp_path):
+    def anthropic(index: int, **usage: int | None) -> dict:
+        return {**response(index, 1000.0), "usage": {"output_tokens": 5, **usage}}
+
+    write_task(
+        tmp_path,
+        "a",
+        [
+            request(1, "initial"),
+            anthropic(1, input_tokens=10, cache_creation_input_tokens=90, cache_read_input_tokens=None),
+            request(2, "checkpoint"),
+            anthropic(2, input_tokens=20, cache_read_input_tokens=80),  # a null or absent field counts as 0
+            task_end(3000.0),
+        ],
+        provider="anthropic",
+    )
+    g = only_group(tmp_path)
+    assert (g.first_call.median_input_tokens, g.first_call.median_equiv_input_tokens) == (10, 100)
+    assert (g.later_calls.median_input_tokens, g.later_calls.median_equiv_input_tokens) == (20, 100)
+    assert "in uncached" in report.render(report.build(tmp_path))
 
 
 def test_p90_interpolates_between_ranks():

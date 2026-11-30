@@ -36,7 +36,8 @@ class CallRow:
     max_total_ms: float | None
     median_latency_ms: float | None
     share_under_target: float | None
-    median_input_tokens: float | None
+    median_input_tokens: float | None  # as logged: uncached only for anthropic
+    median_equiv_input_tokens: float | None
     median_output_tokens: float | None
 
 
@@ -139,6 +140,7 @@ def _call_row(calls: Sequence[Call]) -> CallRow:
         median_latency_ms=_median(c.latency_ms for c in calls),
         share_under_target=sum(t < TARGET_CALL_MS for t in totals) / len(totals) if totals else None,
         median_input_tokens=_median(c.input_tokens for c in calls),
+        median_equiv_input_tokens=_median(c.equiv_input_tokens for c in calls),
         median_output_tokens=_median(c.output_tokens for c in calls),
     )
 
@@ -256,7 +258,7 @@ def _call_line(label: str, r: CallRow) -> str:
     share = "-" if r.share_under_target is None else f"{100 * r.share_under_target:.0f}%"
     return (
         f"  {label:<14}{r.count:>6}{_s(r.total.median):>8}{_s(r.total.p90):>8}{_s(r.max_total_ms):>8}"
-        f"{_s(r.median_latency_ms):>9}{share:>7}{_n(r.median_input_tokens):>8}{_n(r.median_output_tokens):>8}"
+        f"{_s(r.median_latency_ms):>9}{share:>7}{_n(r.median_input_tokens):>13}{_n(r.median_equiv_input_tokens):>10}{_n(r.median_output_tokens):>8}"
     )
 
 
@@ -276,8 +278,10 @@ def _render_group(g: Group) -> list[str]:
         "",
         f"Calls in seconds; median and p90 and max are total_ms, latency is the median latency_ms; "
         f"target {TARGET_CALL_MS / 1000:.0f} s",
-        f"  {'call type':<14}{'count':>6}{'median':>8}{'p90':>8}{'max':>8}{'latency':>9}{'<4s':>7}{'in tok':>8}"
-        f"{'out tok':>8}",
+        "Tokens are medians per call; in uncached is the input as logged (anthropic: without cached tokens),",
+        "in equiv is the whole prompt (anthropic: uncached + cache reads + cache writes); equal without caching",
+        f"  {'call type':<14}{'count':>6}{'median':>8}{'p90':>8}{'max':>8}{'latency':>9}{'<4s':>7}"
+        f"{'in uncached':>13}{'in equiv':>10}{'out tok':>8}",
     ]
     lines += [_call_line(kind, g.by_type[kind]) for kind in CALL_TYPES]
     lines += [
