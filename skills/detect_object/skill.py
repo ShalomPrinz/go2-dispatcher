@@ -17,7 +17,7 @@ from skills.runtime.motion import PROCESS_OVERHEAD_S
 SUGGESTIONS_N = 3
 SUGGESTIONS_CUTOFF = 0.5
 CONFIDENCE_DECIMALS = 2
-REPLY_WAIT_S = 5.0  # vision service reply: one camera frame (CAMERA_TIMEOUT_S 3 s) + inference (tunable)
+REPLY_WAIT_S = 5.0  # vision service reply: camera grab with its retry (under about 2 s) + inference (tunable)
 TIMEOUT_S = PROCESS_OVERHEAD_S + REPLY_WAIT_S  # the detector is loaded by the vision service, not here
 
 POLICY = policy.SkillPolicy(

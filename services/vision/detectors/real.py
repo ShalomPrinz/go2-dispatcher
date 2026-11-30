@@ -7,6 +7,7 @@ this module needs only the standard library. It reads the camera and never creat
 from __future__ import annotations
 
 import os
+import sys
 
 from contract.env import YOLO_WEIGHTS
 from services.backend import dds
@@ -18,7 +19,8 @@ class RealDetector:
     """YOLO and the VideoClient are created once and kept across requests; a part that failed is
     retried on the next detect()."""
 
-    CAMERA_TIMEOUT_S = 3.0
+    CAMERA_TIMEOUT_S = 0.5  # per grab attempt (tunable)
+    GRAB_ATTEMPTS = 2
     IMGSZ = 640
     CONF = 0.4
 
@@ -57,16 +59,26 @@ class RealDetector:
         )
         self._video_client()
 
+    def _grab(self) -> bytes:
+        """The JPEG bytes of one frame; a failed or timed-out grab is retried, a bad frame is not."""
+        reason = ""
+        for attempt in range(1, self.GRAB_ATTEMPTS + 1):
+            code, data = self._video_client().GetImageSample()
+            if code == 0 and data:
+                return bytes(data)
+            reason = f"GetImageSample returned {code}" if code != 0 else "GetImageSample returned no data"
+            if attempt < self.GRAB_ATTEMPTS:
+                print(
+                    f"vision service: camera grab retry after attempt {attempt}: {reason}", file=sys.stderr, flush=True
+                )
+        raise CameraUnavailable(reason)
+
     def _frame(self):
-        code, data = self._video_client().GetImageSample()
-        if code != 0:
-            raise CameraUnavailable(f"GetImageSample returned {code}")
-        if not data:
-            raise CameraUnavailable("GetImageSample returned no data")
+        data = self._grab()
         import cv2
         import numpy as np
 
-        image = cv2.imdecode(np.frombuffer(bytes(data), dtype=np.uint8), cv2.IMREAD_COLOR)
+        image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
         if image is None:
             raise BadFrame("camera frame could not be decoded")
         return image
