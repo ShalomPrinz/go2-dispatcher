@@ -276,8 +276,8 @@ def test_detect_follows_the_pose(tmp_path):
     obs = resp.observations
     assert set(obs) == {"target", "object_found", "angle_deg", "distance_m", "confidence"}
     assert (obs["target"], obs["object_found"]) == ("chair", True)
-    assert obs["angle_deg"] == pytest.approx(27.0, abs=0.2)  # outside the ±20° dead zone; + is left
-    assert obs["distance_m"] == pytest.approx(0.9, abs=0.05)  # lens 0.3 m ahead of the body, chair 1.2 m ahead
+    assert obs["angle_deg"] == pytest.approx(27.5, abs=0.2)  # outside the ±20° dead zone; + is left
+    assert obs["distance_m"] == pytest.approx(0.9, abs=0.05)  # lens 0.32 m ahead of the body, chair 1.2 m ahead
 
 
 def test_detect_not_found_is_ok(tmp_path):

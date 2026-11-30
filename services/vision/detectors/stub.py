@@ -17,9 +17,9 @@ DETECT_S = 0.5
 # Simulated front camera (services/vision/docs/vision.md): the real camera model of services/vision/boxes.py.
 CAMERA_WIDTH_PX = 1920  # (tunable)
 CAMERA_HEIGHT_PX = 1080  # (tunable)
-CAMERA_OFFSET_M = 0.3  # lens ahead of the body centre (tunable)
+CAMERA_OFFSET_M = 0.32  # lens ahead of the body centre (tunable)
 HFOV_RAD = 2 * math.atan(CAMERA_WIDTH_PX / 2 / boxes.F_PX)
-MIN_BOX_H = 0.02  # smaller boxes are not detected (tunable)
+MIN_BOX_H = 0.04  # smaller boxes are not detected (tunable)
 CONFIDENCE_MIN = 0.6  # at box height 0 (tunable)
 CONFIDENCE_MAX = 0.95  # at box height 1 (tunable)
 
