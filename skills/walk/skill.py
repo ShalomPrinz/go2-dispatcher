@@ -10,8 +10,8 @@ from services.robot import ramp
 from services.robot.protocol import MoveTarget
 from skills.runtime import motion, runner
 
-VELOCITY_MPS = 0.3
-CAP_FACTOR = 1.6  # cap on the closed-loop walk: nominal time x factor + CAP_S; robot covers ~70% (tunable, skills.md)
+VELOCITY_MPS = 0.6  # m/s, unverified on the robot above 0.5 m/s (skills.md)
+CAP_FACTOR = 1.6  # cap on the closed-loop walk: nominal time x factor + CAP_S; fitted at 0.3 m/s (tunable, skills.md)
 CAP_S = ramp.LINEAR_S + 0.5  # s, covers the start ramp (tunable)
 LEAD_S = (
     ramp.LINEAR_S

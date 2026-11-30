@@ -12,7 +12,7 @@ from services.robot import ramp
 from services.robot.protocol import MoveTarget
 from skills.runtime import motion, runner
 
-YAW_RATE_RPS = 1.0  # rad/s
+YAW_RATE_RPS = 2.0  # rad/s, unverified on the robot above 1.0 rad/s (skills.md)
 CAP_FACTOR = 1.25  # cap on the closed-loop turn: nominal time x factor + CAP_S (tunable, services/robot/docs/robot.md)
 CAP_S = 0.5  # s, covers the start ramp (tunable)
 LEAD_S = ramp.YAW_S  # start-ramp time of an open-loop turn, when no fresh yaw is readable at the start (robot.md)

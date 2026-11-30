@@ -101,7 +101,7 @@ Every section is required. When nothing applies, its text is `None.`. Blank line
 
 `SkillFile.sections` is a tuple of frozen `SkillSection(heading, text)`, one per heading in template order: `heading` without the `## ` prefix, `text` stripped of surrounding whitespace and otherwise verbatim (inner line breaks kept). The dispatcher renders them without knowing the heading names.
 
-Numbers in the body that mirror a code constant are literal: walk's `0.3 m/s` is `VELOCITY_MPS` and turn's `1.0 rad/s` is `YAW_RATE_RPS`. `test_prose_numbers_match_code_constants` in `skills/tests/unit/test_catalog.py` fails if a body and its constant disagree; a new mirrored number gets a line there.
+Numbers in the body that mirror a code constant are literal: walk's `0.6 m/s` is `VELOCITY_MPS` and turn's `2.0 rad/s` is `YAW_RATE_RPS`. `test_prose_numbers_match_code_constants` in `skills/tests/unit/test_catalog.py` fails if a body and its constant disagree; a new mirrored number gets a line there.
 
 ## Invocation
 

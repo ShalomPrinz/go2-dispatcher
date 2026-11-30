@@ -106,7 +106,7 @@ def test_service_crash_leaves_the_robot_moving_until_the_fallback_stop(tmp_path)
         assert svc.proc.wait(timeout=5) == faults.CRASH_EXIT_CODE
     resp = RESPONSE.validate_python(single_response(proc))
     assert resp.error is not None and resp.error.code == "robot_unavailable"
-    assert command(tmp_path) == (1.0 * 0.3, 0.0, 0.0)  # worst case: the robot keeps its last velocity
+    assert command(tmp_path) == (1.0 * 0.6, 0.0, 0.0)  # worst case: the robot keeps its last velocity
     stop = RESPONSE.validate_python(single_response(run_utility("stop_move", {}, stub_env(tmp_path))))
     assert stop.status == "ok" and command(tmp_path) is None
 

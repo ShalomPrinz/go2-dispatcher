@@ -50,7 +50,7 @@ def run_move(vx: float, vy: float, vyaw: float, duration_s: float, target=None, 
 
 
 def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
-    params, d = {"distance_m": 2.55}, 2.55
+    params, d = {"distance_m": 2.4}, 2.4
     target = MoveTarget(distance_m=d, lead_s=walk.LEAD_S)
     tick_m = protocol.CMD_PERIOD_S * walk.VELOCITY_MPS
     run_move(walk.VELOCITY_MPS, 0.0, 0.0, walk._motion_s(params), target, publish=False)  # no position: open loop
