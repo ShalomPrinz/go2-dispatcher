@@ -11,6 +11,7 @@ import os
 import signal
 import sys
 import traceback
+from collections.abc import Sequence
 from multiprocessing.connection import Listener
 from types import FrameType
 from typing import NoReturn, Protocol
@@ -28,7 +29,7 @@ EXIT_CONFIG_ERROR = 2
 class Detector(Protocol):
     def warm_up(self) -> None: ...
 
-    def detect(self, target: str) -> DetectResult: ...
+    def detect(self, targets: Sequence[str]) -> dict[str, DetectResult]: ...
 
 
 def _real() -> Detector:
@@ -58,10 +59,10 @@ def handle(conn: wire.Conn, detector: Detector) -> None:
         traceback.print_exc(file=sys.stderr)
         return
     try:
-        target = request["target"]
-        if not isinstance(target, str):
-            raise TypeError("target is not a string")
-        reply = protocol.ok_reply(detector.detect(target))
+        targets = request["targets"]
+        if not (isinstance(targets, list) and targets and all(isinstance(t, str) for t in targets)):
+            raise TypeError("targets is not a non-empty list of strings")
+        reply = protocol.ok_reply(detector.detect(list(dict.fromkeys(targets))))
     except Exception as e:
         traceback.print_exc(file=sys.stderr)
         reply = protocol.error_reply(e)

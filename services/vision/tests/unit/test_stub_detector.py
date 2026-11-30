@@ -98,3 +98,12 @@ def test_classify_box_angle_and_horizon():
     assert (r.angle_deg, r.distance_m, r.confidence) == (22.1, pytest.approx(1.02), 0.88)
     above = boxes.classify_box(960, 400, 1920, H, 0.5)
     assert above.found and above.distance_m is None
+
+
+def test_stub_detector_answers_all_targets_from_one_pose(monkeypatch):
+    monkeypatch.setattr(stub, "objects", lambda: {"bottle": bottle_at(1.0), "cup": bottle_at(2.0, left=0.4)})
+    monkeypatch.setattr(stub, "stub_sleep", lambda s: None)
+    monkeypatch.setattr(stub, "read_state", lambda: stub_state.StubState())
+    out = stub.StubDetector().detect(["bottle", "cup", "chair"])
+    assert list(out) == ["bottle", "cup", "chair"]
+    assert out["bottle"].found and out["cup"].found and not out["chair"].found

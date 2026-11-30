@@ -1,9 +1,10 @@
-"""The vision service's client (services/vision/docs/vision.md): the socket path, the connection and one detect request.
+"""The vision service's client (services/vision/docs/vision.md): the socket path, the connection and detect requests.
 Standard library, contract and services.vision.protocol only; imported by detect_object."""
 
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 from multiprocessing.connection import Client
 from typing import TYPE_CHECKING
 
@@ -31,10 +32,12 @@ def connect(path: str) -> Conn:
         raise VisionUnavailable(f"no vision service at {path}: {e}") from None
 
 
-def detect(conn: Conn, target: str, wait_s: float) -> DetectResult:
-    """Send ``{"target": target}`` and wait up to ``wait_s`` for the reply."""
+def detect_many(conn: Conn, targets: Sequence[str], wait_s: float) -> dict[str, DetectResult]:
+    """Send ``{"targets": [...]}`` and wait up to ``wait_s`` for the reply: one result per distinct target, all from one
+    camera frame. Raises ServiceError (the service's error, for the whole request) or VisionUnavailable."""
+    wanted = list(dict.fromkeys(targets))
     try:
-        conn.send_bytes(encode({"target": target}))
+        conn.send_bytes(encode({"targets": wanted}))
         if not conn.poll(wait_s):
             raise VisionUnavailable(f"no reply within {wait_s:g}s")
         data = conn.recv_bytes(MAX_MESSAGE_BYTES)
@@ -44,4 +47,9 @@ def detect(conn: Conn, target: str, wait_s: float) -> DetectResult:
         reply = decode(data)
     except ValueError as e:
         raise VisionUnavailable(f"malformed reply: {e}") from None
-    return parse_reply(reply)
+    return parse_reply(reply, wanted)
+
+
+def detect(conn: Conn, target: str, wait_s: float) -> DetectResult:
+    """``detect_many`` for one target."""
+    return detect_many(conn, [target], wait_s)[target]

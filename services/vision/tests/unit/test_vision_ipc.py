@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from multiprocessing.connection import Listener
 
@@ -19,14 +19,23 @@ class FakeDetector:
     def warm_up(self) -> None:
         pass
 
-    def detect(self, target: str) -> DetectResult:
-        if target == "cup":
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def detect(self, targets: Sequence[str]) -> dict[str, DetectResult]:
+        self.calls.append(list(targets))
+        if "cup" in targets:
             raise CameraUnavailable("GetImageSample returned 3104")
-        return DetectResult(found=True, angle_deg=12.5, distance_m=2.0, confidence=0.7)
+        return {
+            t: DetectResult(found=True, angle_deg=12.5, distance_m=2.0, confidence=0.7)
+            if t == "chair"
+            else DetectResult(found=False)
+            for t in targets
+        }
 
 
 @contextmanager
-def serving(path, answer: bool) -> Iterator[None]:
+def serving(path, answer: bool, detector: FakeDetector | None = None) -> Iterator[None]:
     """Serve one connection; a silent server holds it open until the block ends. Exit waits for the socket to close."""
     listener = Listener(str(path), family=wire.FAMILY)
     done = threading.Event()
@@ -34,7 +43,7 @@ def serving(path, answer: bool) -> Iterator[None]:
     def run() -> None:
         with listener, listener.accept() as conn:
             if answer:
-                service.handle(conn, FakeDetector())
+                service.handle(conn, detector or FakeDetector())
             else:
                 done.wait(5.0)  # answer nothing
 
@@ -62,6 +71,20 @@ def test_result_and_error_round_trip(tmp_path):
     assert protocol.error_message(err.value) == "CameraUnavailable: GetImageSample returned 3104"
 
 
+def test_several_targets_one_request_one_detector_call(tmp_path):
+    path, detector = tmp_path / "v.sock", FakeDetector()
+    with serving(path, answer=True, detector=detector), client.connect(str(path)) as conn:
+        results = client.detect_many(conn, ["chair", "bottle", "chair"], 2.0)
+    assert results == {
+        "chair": DetectResult(found=True, angle_deg=12.5, distance_m=2.0, confidence=0.7),
+        "bottle": DetectResult(found=False),
+    }
+    assert detector.calls == [["chair", "bottle"]]  # one call (one frame), duplicates dropped
+    with serving(path, answer=True), pytest.raises(protocol.ServiceError):  # one error answers the whole request
+        with client.connect(str(path)) as conn:
+            client.detect_many(conn, ["chair", "cup"], 2.0)
+
+
 def test_silent_service_is_vision_unavailable(tmp_path):
     path = tmp_path / "v.sock"
     with serving(path, answer=False), pytest.raises(VisionUnavailable, match="no reply within 0.2s"):
@@ -69,7 +92,7 @@ def test_silent_service_is_vision_unavailable(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "reply",
+    "result",
     [
         {"found": True, "position": "left", "distance_m": 2.0, "confidence": 0.7},  # an old service
         {"found": True, "angle_deg": True, "distance_m": 2.0, "confidence": 0.7},
@@ -77,6 +100,12 @@ def test_silent_service_is_vision_unavailable(tmp_path):
         {"found": True, "distance_m": 2.0, "confidence": 0.7},
     ],
 )
-def test_parse_reply_rejects_a_found_result_without_an_angle(reply):
+def test_parse_reply_rejects_a_found_result_without_an_angle(result):
     with pytest.raises(VisionUnavailable, match="malformed reply"):
-        protocol.parse_reply(reply)
+        protocol.parse_reply({"results": {"chair": result}}, ["chair"])
+
+
+@pytest.mark.parametrize("reply", [{"found": False}, {"results": {}}, {"results": {"cup": {"found": False}}}])
+def test_parse_reply_rejects_an_old_or_mismatched_reply(reply):
+    with pytest.raises(VisionUnavailable, match="malformed reply"):
+        protocol.parse_reply(reply, ["chair"])

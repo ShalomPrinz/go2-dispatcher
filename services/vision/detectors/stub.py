@@ -4,6 +4,7 @@ at the pose in the stub state file."""
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 from contract.backend import stub_sleep
 from contract.stub import WorldObject, objects
@@ -50,7 +51,8 @@ class StubDetector:
     def warm_up(self) -> None:
         pass
 
-    def detect(self, target: str) -> DetectResult:
-        stub_sleep(DETECT_S)
-        obj = objects().get(target)
-        return DetectResult(found=False) if obj is None else project(read_state().pose, obj)
+    def detect(self, targets: Sequence[str]) -> dict[str, DetectResult]:
+        stub_sleep(DETECT_S)  # one frame for all targets
+        pose = read_state().pose
+        world = objects()
+        return {t: DetectResult(found=False) if t not in world else project(pose, world[t]) for t in targets}

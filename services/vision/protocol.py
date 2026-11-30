@@ -6,6 +6,7 @@ constants. Standard library and contract only; imported by the service, by its c
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
 from contract.backend import BackendNotConfigured
@@ -16,7 +17,7 @@ READY_LINE = "ready"
 STARTUP_TIMEOUT_S = 30.0  # torch import + YOLO load + first predict + DDS init on the lab machine (tunable)
 STOP_GRACE_S = 2.0  # SIGTERM to SIGKILL (tunable)
 
-MAX_MESSAGE_BYTES = 4096
+MAX_MESSAGE_BYTES = 16384  # a reply for all 80 COCO classes is about 7 kB
 
 
 class DetectorError(Exception):
@@ -67,8 +68,8 @@ def error_message(e: DetectorError) -> str:
 # --- service side ---------------------------------------------------------------
 
 
-def ok_reply(result: DetectResult) -> dict:
-    return asdict(result)
+def ok_reply(results: dict[str, DetectResult]) -> dict:
+    return {"results": {target: asdict(result) for target, result in results.items()}}
 
 
 def error_reply(e: BaseException) -> dict:
@@ -88,19 +89,28 @@ def _is_real(v: object) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def parse_reply(reply: dict) -> DetectResult:
-    """The result, or ServiceError for an error reply; VisionUnavailable if the reply is malformed."""
+def _parse_result(fields: dict) -> DetectResult:
+    if "position" in fields or "bearing_deg" in fields:
+        raise ValueError("reply has position or bearing_deg, not angle_deg: the vision service is out of date")
+    result = DetectResult(**fields)
+    if result.found and not (_is_real(result.angle_deg) and _is_real(result.confidence)):
+        raise ValueError("a found result needs angle_deg and confidence")
+    if result.distance_m is not None and not isinstance(result.distance_m, (int, float)):
+        raise ValueError("distance_m must be a number or null")
+    return result
+
+
+def parse_reply(reply: dict, targets: Sequence[str]) -> dict[str, DetectResult]:
+    """One result per target, or ServiceError for an error reply; VisionUnavailable if the reply is malformed."""
     try:
         if "error" in reply:
             error = reply["error"]
             raise ServiceError(ErrorCode(error["code"]), str(error["message"]))
-        if "position" in reply or "bearing_deg" in reply:
-            raise ValueError("reply has position or bearing_deg, not angle_deg: the vision service is out of date")
-        result = DetectResult(**reply)
-        if result.found and not (_is_real(result.angle_deg) and _is_real(result.confidence)):
-            raise ValueError("a found result needs angle_deg and confidence")
-        if result.distance_m is not None and not isinstance(result.distance_m, (int, float)):
-            raise ValueError("distance_m must be a number or null")
-        return result
-    except (KeyError, TypeError, ValueError) as e:
+        if "results" not in reply:
+            raise ValueError("reply has no results: the vision service is out of date")
+        results = {target: _parse_result(fields) for target, fields in reply["results"].items()}
+        if results.keys() != set(targets):
+            raise ValueError("reply results do not match the requested targets")
+        return results
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
         raise VisionUnavailable(f"malformed reply: {e}") from None

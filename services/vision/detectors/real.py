@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
 
 from contract.env import YOLO_WEIGHTS
 from services.backend import dds
@@ -83,20 +84,25 @@ class RealDetector:
             raise BadFrame("camera frame could not be decoded")
         return image
 
-    def detect(self, target: str) -> DetectResult:
+    def detect(self, targets: Sequence[str]) -> dict[str, DetectResult]:
         model = self._load_model()
-        image = self._frame()
+        image = self._frame()  # one frame, one predict for all targets
         height, width = image.shape[:2]
-        best = None  # (confidence, x1, y1, x2, y2)
+        best: dict[str, tuple[float, ...]] = {}  # target -> (confidence, x1, y1, x2, y2)
         for res in model.predict(image, imgsz=self.IMGSZ, conf=self.CONF, verbose=False):
             names = res.names  # pyright: ignore[reportAttributeAccessIssue]  # ultralytics types results as Results | Tensor
             for box in res.boxes:  # pyright: ignore[reportAttributeAccessIssue, reportOptionalIterable]  # always set for a detect model
-                if names[int(box.cls[0])] != target:
+                name = names[int(box.cls[0])]
+                if name not in targets:
                     continue
                 conf = float(box.conf[0])
-                if best is None or conf > best[0]:
-                    best = (conf, *[float(v) for v in box.xyxy[0].tolist()])
-        if best is None:
-            return DetectResult(found=False)
-        conf, x1, y1, x2, y2 = best
-        return boxes.classify_box((x1 + x2) / 2.0, y2, width, height, conf)
+                if name not in best or conf > best[name][0]:
+                    best[name] = (conf, *[float(v) for v in box.xyxy[0].tolist()])
+        results = {}
+        for target in targets:
+            if target not in best:
+                results[target] = DetectResult(found=False)
+                continue
+            conf, x1, y1, x2, y2 = best[target]
+            results[target] = boxes.classify_box((x1 + x2) / 2.0, y2, width, height, conf)
+        return results
