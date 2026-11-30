@@ -23,7 +23,7 @@ TIMEOUT_S = PROCESS_OVERHEAD_S + REPLY_WAIT_S  # the detector is loaded by the v
 POLICY = policy.SkillPolicy(
     name="detect_object",
     timeout=TIMEOUT_S,
-    context_observations=("object_found", "position", "distance_m", "confidence"),
+    context_observations=("object_found", "bearing_deg", "distance_m", "confidence"),
 )
 
 
@@ -61,7 +61,7 @@ def body(params: dict) -> SkillOutcome:
     obs["object_found"] = bool(found.found)
     if found.found and found.confidence is not None:  # protocol.parse_reply checked the fields
         obs.update(
-            position=found.position,
+            bearing_deg=found.bearing_deg,
             distance_m=found.distance_m,
             confidence=round(float(found.confidence), CONFIDENCE_DECIMALS),
         )

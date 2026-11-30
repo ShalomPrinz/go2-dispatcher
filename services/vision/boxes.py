@@ -1,4 +1,4 @@
-"""Turn a detection box into position and ground-plane distance, shared by the real and stub detectors
+"""Turn a detection box into bearing and ground-plane distance, shared by the real and stub detectors
 (services/vision/docs/vision.md). Standard library and services.vision.protocol only."""
 
 from __future__ import annotations
@@ -7,15 +7,17 @@ import math
 
 from services.vision.protocol import DetectResult
 
-LEFT_MAX_X = 0.4  # box centre x fraction < this -> left (tunable)
-RIGHT_MIN_X = 0.6  # > this -> right, else center (tunable)
 CONFIDENCE_DECIMALS = 2
 DISTANCE_DECIMALS = 2
+BEARING_DECIMALS = 1
 
-# Camera model, calibrated on 1920x1080 frames; other sizes scale by frame height / REF_HEIGHT_PX.
+# Camera model, calibrated on 1920x1080 frames; other sizes scale by frame height / REF_HEIGHT_PX (rows) and
+# frame width / REF_WIDTH_PX (columns).
+REF_WIDTH_PX = 1920
 REF_HEIGHT_PX = 1080
 CAM_HEIGHT_M = 0.38  # lens height above the floor (tunable)
 F_PX = 1108.0  # focal length (tunable)
+CX_PX = 960.0  # principal point column (tunable)
 CY_PX = 540.0  # principal point row (tunable)
 PITCH_RAD = math.radians(1.05)  # camera pitch down from horizontal (tunable)
 EDGE_MARGIN_PX = 2.0  # a box bottom this close to the bottom frame edge counts as touching it (tunable)
@@ -38,13 +40,20 @@ def bottom_row_px(distance_m: float, frame_height_px: float) -> float:
     return CY_PX * s + F_PX * s * math.tan(math.atan(CAM_HEIGHT_M / distance_m) - PITCH_RAD)
 
 
-def classify_box(cx_frac: float, y2_px: float, frame_height_px: float, confidence: float) -> DetectResult:
-    """A found result from a box's centre-x fraction of the image width, bottom row and the frame height in pixels."""
-    position = "left" if cx_frac < LEFT_MAX_X else "right" if cx_frac > RIGHT_MIN_X else "center"
+def bearing_deg(cx_px: float, frame_width_px: float) -> float:
+    """Degrees from the camera axis to a box centre column, positive to the left; never -0.0."""
+    s = frame_width_px / REF_WIDTH_PX
+    return round(math.degrees(math.atan((CX_PX * s - cx_px) / (F_PX * s))), BEARING_DECIMALS) + 0.0
+
+
+def classify_box(
+    cx_px: float, y2_px: float, frame_width_px: float, frame_height_px: float, confidence: float
+) -> DetectResult:
+    """A found result from a box's centre column and bottom row in pixels and the frame size in pixels."""
     distance = floor_distance_m(y2_px, frame_height_px)
     return DetectResult(
         found=True,
-        position=position,
+        bearing_deg=bearing_deg(cx_px, frame_width_px),
         distance_m=None if distance is None else round(distance, DISTANCE_DECIMALS),
         confidence=round(confidence, CONFIDENCE_DECIMALS),
     )

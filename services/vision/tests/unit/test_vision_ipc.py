@@ -22,7 +22,7 @@ class FakeDetector:
     def detect(self, target: str) -> DetectResult:
         if target == "cup":
             raise CameraUnavailable("GetImageSample returned 3104")
-        return DetectResult(found=True, position="left", distance_m=2.0, confidence=0.7)
+        return DetectResult(found=True, bearing_deg=12.5, distance_m=2.0, confidence=0.7)
 
 
 @contextmanager
@@ -55,7 +55,7 @@ def ask(path, target: str, wait_s: float = 2.0) -> DetectResult:
 def test_result_and_error_round_trip(tmp_path):
     path = tmp_path / "v.sock"
     with serving(path, answer=True):
-        assert ask(path, "chair") == DetectResult(found=True, position="left", distance_m=2.0, confidence=0.7)
+        assert ask(path, "chair") == DetectResult(found=True, bearing_deg=12.5, distance_m=2.0, confidence=0.7)
     with serving(path, answer=True), pytest.raises(protocol.ServiceError) as err:
         ask(path, "cup")
     assert err.value.code == ErrorCode.CAMERA_UNAVAILABLE
@@ -66,3 +66,17 @@ def test_silent_service_is_vision_unavailable(tmp_path):
     path = tmp_path / "v.sock"
     with serving(path, answer=False), pytest.raises(VisionUnavailable, match="no reply within 0.2s"):
         ask(path, "chair", wait_s=0.2)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"found": True, "position": "left", "distance_m": 2.0, "confidence": 0.7},  # an old service
+        {"found": True, "bearing_deg": True, "distance_m": 2.0, "confidence": 0.7},
+        {"found": True, "bearing_deg": float("nan"), "distance_m": 2.0, "confidence": 0.7},
+        {"found": True, "distance_m": 2.0, "confidence": 0.7},
+    ],
+)
+def test_parse_reply_rejects_a_found_result_without_a_bearing(reply):
+    with pytest.raises(VisionUnavailable, match="malformed reply"):
+        protocol.parse_reply(reply)

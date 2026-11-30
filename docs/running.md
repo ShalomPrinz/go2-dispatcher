@@ -224,7 +224,7 @@ The reply that ends a task (`format_outcome` in `dispatcher/transports/telegram_
 
 Steps: 2 run, 0 failed
 1. ✅ turn(direction=left, angle_deg=90) -&gt; ok
-2. ✅ detect_object(target=chair) -&gt; ok: object_found=true, position=center, distance_m=1.25, confidence=0.9
+2. ✅ detect_object(target=chair) -&gt; ok: object_found=true, bearing_deg=-2.2, distance_m=1.25, confidence=0.9
 ```
 ```
 ❌ <b>Stopped</b>: the robot failed 3 times while trying this task.

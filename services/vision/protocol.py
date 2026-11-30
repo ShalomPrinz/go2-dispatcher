@@ -5,6 +5,7 @@ constants. Standard library and contract only; imported by the service, by its c
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 
 from contract.backend import BackendNotConfigured
@@ -45,7 +46,7 @@ class VisionUnavailable(DetectorError):
 @dataclass
 class DetectResult:
     found: bool
-    position: str | None = None
+    bearing_deg: float | None = None  # degrees from the camera axis to the box centre, positive left, 0.1 resolution
     distance_m: float | None = None  # metres along the floor from the lens; null at or above the horizon
     confidence: float | None = None
 
@@ -83,15 +84,21 @@ def error_reply(e: BaseException) -> dict:
 # --- client side ----------------------------------------------------------------
 
 
+def _is_real(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
 def parse_reply(reply: dict) -> DetectResult:
     """The result, or ServiceError for an error reply; VisionUnavailable if the reply is malformed."""
     try:
         if "error" in reply:
             error = reply["error"]
             raise ServiceError(ErrorCode(error["code"]), str(error["message"]))
+        if "position" in reply:
+            raise ValueError("reply has position, not bearing_deg: the vision service is out of date")
         result = DetectResult(**reply)
-        if result.found and not (isinstance(result.position, str) and isinstance(result.confidence, (int, float))):
-            raise ValueError("a found result needs position and confidence")
+        if result.found and not (_is_real(result.bearing_deg) and _is_real(result.confidence)):
+            raise ValueError("a found result needs bearing_deg and confidence")
         if result.distance_m is not None and not isinstance(result.distance_m, (int, float)):
             raise ValueError("distance_m must be a number or null")
         return result
