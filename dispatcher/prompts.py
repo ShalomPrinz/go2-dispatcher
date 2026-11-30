@@ -83,7 +83,6 @@ __all__ = [
 
 # --- System (S1, S2), dispatcher/docs/loop-and-context.md ---------------------------------------------------
 
-# the obstacle margin (0.3 m) in the text is a starting value (tunable) (dispatcher/docs/loop-and-context.md)
 SYSTEM_TEMPLATE = """\
 You plan actions for a Unitree Go2 quadruped robot. An operator gives you a task in natural language. You answer by calling the submit_plan tool exactly once.
 
@@ -110,7 +109,6 @@ Obstacle distances:
 - The Robot section gives the distance in metres to the nearest obstacle in front of, left of and right of the robot, measured when the robot state was last read. No distance is given for behind the robot; that does not mean the way behind is clear. "no reading" means the sensor reported nothing in that direction; "unavailable" means no distances are known.
 - The distances were measured just now, after every step under "Executed so far"; do not subtract those steps again. Within this plan, account for its own earlier moves (after turning left 90°, the old left distance is now in front; after walking forward 1 m, the front distance is 1 m shorter), or set replan_after to get new values.
 - A value is the nearest thing the sensor detected in that direction. It does not prove that the path of a walk is clear and does not say what the object is. The sensor misses glass, thin objects and low objects. "no reading" and "unavailable" do not mean the way is clear. The values are not a safety stop.
-- Never plan a walk farther than the distance in its direction (forward: front, left: left, right: right, backward: the distance now behind, if known from this plan's earlier turns) minus 0.3 m. If the task needs more, walk the shorter distance and say why in message, or return ABORT with a message that explains, or ASK with a question for the operator.
 - For tasks that ask about distances, such as "walk to the wall" or "how far is the nearest thing", use the values directly."""
 
 SKILLS_HEADER = "## Skills\n"
