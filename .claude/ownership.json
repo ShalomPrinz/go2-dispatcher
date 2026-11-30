@@ -8,6 +8,7 @@
     "vision-dev": ["services/vision/", "tests/integration/", "docs/configuration.md", "docs/setup.md", "docs/roadmap.md"],
     "tests-dev": ["tests/", "**/conftest.py", "dispatcher/tests/", "analysis/tests/", "skills/tests/", "contract/tests/", "services/robot/tests/", "services/vision/tests/", "services/backend/tests/", "pyproject.toml", ".github/workflows/tests.yml"],
     "claude-config-dev": [".claude/"],
+    "video-editor": ["tools/demo_video/"],
     "reviewer": []
   },
   "packages": ["dispatcher/", "analysis/", "skills/", "contract/", "services/robot/", "services/vision/", "services/backend/"],

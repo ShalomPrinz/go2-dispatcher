@@ -20,7 +20,7 @@ uv run go2 run "turn left 90 degrees"          # one task on the stub (needs ANT
 uv run go2 --reset-stub                        # reset the stub posture and exit
 ```
 
-Package commands (golden files, fault injection, opt-in tests) live in the folder CLAUDE.md files: [analysis/CLAUDE.md](analysis/CLAUDE.md), [contract/CLAUDE.md](contract/CLAUDE.md), [dispatcher/CLAUDE.md](dispatcher/CLAUDE.md), [services/CLAUDE.md](services/CLAUDE.md), [services/robot/CLAUDE.md](services/robot/CLAUDE.md), [services/vision/CLAUDE.md](services/vision/CLAUDE.md), [skills/CLAUDE.md](skills/CLAUDE.md), [tests/CLAUDE.md](tests/CLAUDE.md). They load when Claude works in that folder.
+Package commands (golden files, fault injection, opt-in tests) live in the folder CLAUDE.md files: [analysis/CLAUDE.md](analysis/CLAUDE.md), [contract/CLAUDE.md](contract/CLAUDE.md), [dispatcher/CLAUDE.md](dispatcher/CLAUDE.md), [services/CLAUDE.md](services/CLAUDE.md), [services/robot/CLAUDE.md](services/robot/CLAUDE.md), [services/vision/CLAUDE.md](services/vision/CLAUDE.md), [skills/CLAUDE.md](skills/CLAUDE.md), [tests/CLAUDE.md](tests/CLAUDE.md), [tools/demo_video/CLAUDE.md](tools/demo_video/CLAUDE.md). They load when Claude works in that folder.
 
 ## Documentation rules
 
@@ -59,6 +59,7 @@ Package commands (golden files, fault injection, opt-in tests) live in the folde
   - `skills-dev`: anything under `skills/` or owned by `skills/docs/`.
   - `runs-analyzer`: anything under `analysis/` or owned by `analysis/docs/` (the run-log format stays with `dispatcher/docs/run-log.md`).
   - `tests-dev`: test infrastructure only (pytest plugin, helpers, markers, golden mechanism, coverage, CI) and `tests/docs/testing.md`. Tests of package behaviour go with the package agent.
+  - `video-editor`: anything under `tools/demo_video/` (demo video scripts and their docs).
   - `claude-config-dev`: anything under `.claude/` (agents, skills, hooks, settings). `CLAUDE.md` files go with the agent that owns the folder.
   - A task that touches several packages is split into one task per agent, run in sequence (the side that defines the contract first). Each agent stops and reports when it needs a change on the other side.
 - It verifies with commands only (`uv run pytest -q 2>&1 | tail -n 15`, `git status --short`, `git diff --stat`) and commits per task with the `git-commit` skill (`.claude/skills/git-commit/`).
