@@ -99,8 +99,8 @@ def build_dispatcher(
     surface = build_prompt_surface(registry, cfg.loop.planning_horizon)
     planner = make_planner(cfg, surface)
     executor, vision = _execution(cfg, None)
-    executor.start_robot()  # waits for ready, opens the control connection; raises RobotServiceError (docs/running.md)
     try:
+        executor.start_robot()  # waits for ready, opens the control connection; raises RobotServiceError
         dispatcher = Dispatcher(
             cfg,
             registry,
@@ -110,7 +110,7 @@ def build_dispatcher(
             observers=(observer(registry),) if observer is not None else (),
         )
     except BaseException:
-        executor.close()  # no dispatcher, so no shutdown hook stops the robot service
+        executor.close()  # no dispatcher, so no shutdown hook stops the robot service (docs/running.md)
         raise
     if any(registry[name].uses_vision for name in registry.names()):
         vision.start()  # no wait: the first vision step waits for ready (docs/running.md)

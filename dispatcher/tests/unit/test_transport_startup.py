@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import pytest
 
+from dispatcher import app
 from dispatcher.app import MISSING_API_KEY, TEST_PLANNER_ENV, make_planner
 from dispatcher.config import API_KEY_ENV
 from dispatcher.context import build_prompt_surface
-from dispatcher.models import StartupError
+from dispatcher.models import RobotServiceError, StartupError
 from dispatcher.registry import Registry
-from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR, make_config
+from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR, FakeExecutor, ScriptedPlanner, make_config
 from dispatcher.transports import cli
 
 
@@ -47,3 +48,18 @@ def test_entry_point_prints_startup_error_and_returns_2(tmp_path, capsys, argv):
     missing = tmp_path / "nope.toml"
     assert cli.main([a.format(cfg=missing) for a in argv]) == 2
     assert capsys.readouterr().err.strip() == f"Config error: config file not found: {missing}"
+
+
+class _FailingStartExecutor(FakeExecutor):
+    def start_robot(self) -> None:
+        raise RobotServiceError("Robot service control connection failed: refused")
+
+
+def test_failed_robot_start_closes_executor(tmp_path, monkeypatch):
+    # no dispatcher yet, so no shutdown hook: build_dispatcher itself stops the started robot service
+    executor = _FailingStartExecutor()
+    monkeypatch.setattr(app, "make_planner", lambda cfg, surface: ScriptedPlanner([], surface))
+    monkeypatch.setattr(app, "_execution", lambda cfg, cwd: (executor, None))
+    with pytest.raises(RobotServiceError, match="control connection failed"):
+        app.build_dispatcher(make_config(tmp_path), reset_stub=False)
+    assert executor.closed
