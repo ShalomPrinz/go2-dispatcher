@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from multiprocessing.connection import Client, Listener
 from typing import NamedTuple, cast
@@ -24,6 +24,7 @@ from services.robot.client import ProtocolMismatch, Refused, RobotClient, Servic
 from services.robot.protocol import LinkEvent, MoveTarget, StateReply
 from services.robot.state_store import StateStore
 from tests.helpers.fake_clock import Clock
+from tests.helpers.wait import wait_until
 
 
 def state(height: float) -> RobotState:
@@ -200,15 +201,6 @@ def test_lock_admits_one_holder(tmp_path, monkeypatch):
 # --- lease ------------------------------------------------------------------------------
 
 
-def until(check: Callable[[], bool], wait_s: float = 2.0) -> bool:
-    deadline = time.monotonic() + wait_s
-    while not check():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.01)
-    return True
-
-
 def moving_in_thread(path: str, token: str, outcome: list) -> threading.Thread:
     """A skill connection walking for 10 s in a thread; ``outcome`` gets the reply or the exception."""
 
@@ -267,7 +259,7 @@ def test_deadline_ends_the_lease_and_stops():
     conn = cast(wire.Conn, object())  # a lease binds to its connection by identity
     motion.arm("t", 0.3)
     job = motion.submit(conn, "t", motion.move(0.3, 0.0, 0.0, 10.0, None))
-    assert until(lambda: "Move" in robot.calls, wait_s=10.0)
+    assert wait_until(lambda: "Move" in robot.calls, timeout=10.0, interval=0.01)
     clock.advance(0.299)
     assert not motion.end_expired_lease()
     clock.advance(0.002)
@@ -299,7 +291,7 @@ def test_arm_runs_its_hook_between_the_old_lease_and_the_new_one():
     conn = cast(wire.Conn, object())
     motion.arm("t1", 5.0)
     job = motion.submit(conn, "t1", motion.move(0.3, 0.0, 0.0, 10.0, None))
-    assert until(lambda: "Move" in robot.calls, wait_s=10.0)
+    assert wait_until(lambda: "Move" in robot.calls, timeout=10.0, interval=0.01)
     motion.arm("t2", 5.0)
     assert job.done.wait(5.0)
     stop = robot.calls.index("StopMove")
@@ -318,7 +310,7 @@ def test_stop_op_stops_and_ends_the_lease(service):
     with RobotClient.connect(path, control=True) as control:
         control.arm("t", 30.0)
         walking = moving_in_thread(path, "t", outcome)
-        assert until(lambda: "Move" in robot.calls)
+        assert wait_until(lambda: "Move" in robot.calls, timeout=2.0, interval=0.01)
         sent = control.stop(0.5)
         walking.join(2.0)
     assert sent.ret == 0 and sent.stop_call_ms >= 0
@@ -332,8 +324,8 @@ def test_closing_the_lease_connection_stops(service):
         control.arm("t", 30.0)
         with Client(path, family=wire.FAMILY) as skill:  # a skill killed mid-walk: no reply is read
             skill.send_bytes(wire.encode(protocol.message("move", token="t", vx=0.3, vy=0.0, vyaw=0.0, duration_s=10)))
-            assert until(lambda: "Move" in robot.calls)
-        assert until(lambda: stopped_after_moving(robot))
+            assert wait_until(lambda: "Move" in robot.calls, timeout=2.0, interval=0.01)
+        assert wait_until(lambda: stopped_after_moving(robot), timeout=2.0, interval=0.01)
         with RobotClient.connect(path) as late, pytest.raises(Refused, match="no lease"):
             late.action("StandDown", token="t")  # the lease ended with its connection
 
@@ -345,7 +337,7 @@ def test_closing_the_control_connection_stops(service):
     control = RobotClient.connect(path, control=True)
     control.arm("t", 30.0)
     walking = moving_in_thread(path, "t", outcome)
-    assert until(lambda: "Move" in robot.calls)
+    assert wait_until(lambda: "Move" in robot.calls, timeout=2.0, interval=0.01)
     control.close()
     walking.join(2.0)
     assert isinstance(outcome[0], Refused) and "control connection closed" in outcome[0].message
@@ -426,7 +418,7 @@ def test_disarm_reports_the_failed_stop_at_the_deadline():
     motion.arm("t", 0.3)
     robot.stops = [7]
     job = motion.submit(conn, "t", motion.move(0.3, 0.0, 0.0, 10.0, None))
-    assert until(lambda: "Move" in robot.calls, wait_s=10.0)
+    assert wait_until(lambda: "Move" in robot.calls, timeout=10.0, interval=0.01)
     clock.advance(0.3)
     assert motion.end_expired_lease()
     assert job.done.wait(5.0) and job.reply is not None
@@ -443,8 +435,8 @@ def test_disarm_waits_for_the_stop_of_a_closed_lease_connection(service):
         control.arm("t", 30.0)
         with Client(path, family=wire.FAMILY) as skill:  # a skill killed mid-walk: no reply is read
             skill.send_bytes(wire.encode(protocol.message("move", token="t", vx=0.3, vy=0.0, vyaw=0.0, duration_s=10)))
-            assert until(lambda: "Move" in robot.calls)
-        assert until(lambda: "StopMove" in robot.calls)
+            assert wait_until(lambda: "Move" in robot.calls, timeout=2.0, interval=0.01)
+        assert wait_until(lambda: "StopMove" in robot.calls, timeout=2.0, interval=0.01)
         failed = control.disarm()
     assert failed is not None and (failed.reason, failed.ret) == ("lease connection closed", 8)
     assert failed.stop_call_ms >= 300.0

@@ -17,6 +17,7 @@ from dispatcher.registry import Registry, SkillDescriptor
 from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR, make_config
 from services.backend import stub_state
 from tests.helpers import REPO_ROOT
+from tests.helpers.wait import wait_until
 from tests.integration.env_dump import POLICY as ENV_DUMP_POLICY
 
 pytestmark = pytest.mark.integration
@@ -180,13 +181,7 @@ def kill_when_running(executor, cause):
     killed: list[bool] = []
 
     def retry():
-        deadline = time.monotonic() + LONG_TIMEOUT_S
-        while time.monotonic() < deadline:
-            if executor.kill_current(cause):
-                killed.append(True)
-                return
-            time.sleep(0.01)
-        killed.append(False)
+        killed.append(wait_until(lambda: executor.kill_current(cause), LONG_TIMEOUT_S, 0.01))
 
     thread = threading.Thread(target=retry, daemon=True)
     thread.start()
@@ -362,9 +357,7 @@ def test_vision_service_started_restarted_and_stopped(executor, registry):
     first = executor.vision.pid
     assert first is not None
     os.kill(first, signal.SIGKILL)  # dies between steps
-    deadline = time.monotonic() + LONG_TIMEOUT_S
-    while executor.vision.pid is not None and time.monotonic() < deadline:
-        time.sleep(0.01)
+    wait_until(lambda: executor.vision.pid is None, LONG_TIMEOUT_S, 0.01)
     res = run(executor, registry, "detect_object", DETECT)
     assert res.outcome == "ok", res
     second = executor.vision.pid
