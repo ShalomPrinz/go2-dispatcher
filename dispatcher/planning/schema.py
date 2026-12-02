@@ -37,6 +37,22 @@ def plan_tool_schema(horizon: int) -> dict:
                         "properties": {
                             "skill": {"type": "string", "description": "Skill name from the skill list."},
                             "params": {"type": "object", "description": "Parameter values for this skill."},
+                            "stop_on": {
+                                "type": "array",
+                                "description": "Optional, turn and walk steps only. Ends the plan after this step "
+                                "when an entry is seen; watched too. With within_m, only when seen at distance_m "
+                                f"<= within_m. Its classes, then watch: the first {MAX_WATCH_CLASSES} distinct "
+                                "classes are used.",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "class": {"type": "string", "description": "COCO class name."},
+                                        "within_m": {"type": "number", "exclusiveMinimum": 0},
+                                    },
+                                    "required": ["class"],
+                                    "additionalProperties": False,
+                                },
+                            },
                         },
                         "required": list(STEP_REQUIRED),
                         "additionalProperties": False,
@@ -52,13 +68,6 @@ def plan_tool_schema(horizon: int) -> dict:
                     "items": {"type": "string"},
                     "description": "Optional, PLAN only. COCO class names to look for after each turn and walk step "
                     "that ends ok; the result is shown under that step.",
-                },
-                "stop_on": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Optional, PLAN only. COCO class names that end the plan when seen after a turn "
-                    f"or walk step; also watched. stop_on, then watch: the first {MAX_WATCH_CLASSES} distinct "
-                    "classes are used.",
                 },
                 "message": {
                     "type": "string",

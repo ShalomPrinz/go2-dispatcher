@@ -121,21 +121,27 @@ def test_plans_never_truncated():
     assert len(raw["steps"]) == H + 1
 
 
-def test_watch_classes_checked_against_coco_and_cut_to_the_limit():
-    plan, errors, kind = v({"status": "PLAN", "steps": [STEP], "watch": ["Chair", "window"], "stop_on": ["chairs"]})
+def test_watch_and_stop_on_classes_checked_and_cut_to_the_limit():
+    detect = {"skill": "detect_object", "params": {"target": "cup"}, "stop_on": [{"class": "cup"}]}
+    walk = {**STEP, "stop_on": [{"class": "Chairs", "within_m": 1}]}
+    plan, errors, kind = v({"status": "PLAN", "steps": [walk, detect], "watch": ["Chair", "window"]})
     assert plan is None and kind == "semantic"
     assert errors == [
-        "stop_on: 'chairs' is not a COCO class; closest: chair, car, scissors",
+        "step 1 stop_on: 'chairs' is not a COCO class; closest: chair, car, scissors",
+        "step 2 (detect_object): stop_on is only allowed on turn and walk steps",
         "watch: 'window' is not a COCO class",
     ]
     _, errors, _ = v({"status": "DONE", "steps": [], "watch": ["chair"]})
-    assert errors == ["watch and stop_on are only allowed with status PLAN"]
-    # stop_on first, then watch, distinct, the first MAX_WATCH_CLASSES; never a retry
-    stop_on = ["person", "dog", "cat", "chair", "bed", "cup"]
-    plan, errors, _ = v({"status": "PLAN", "steps": [STEP], "watch": ["tv", "dog"], "stop_on": stop_on})
+    assert errors == ["watch is only allowed with status PLAN"]
+    _, errors, kind = v({"status": "PLAN", "steps": [{**STEP, "stop_on": [{"class": "cup", "within_m": 0}]}]})
+    assert kind == "schema" and errors[0].startswith("steps.0.stop_on.0.within_m: ")
+    # the step's stop_on first, then watch, distinct, the first MAX_WATCH_CLASSES; never a retry
+    stop_on = [{"class": c} for c in ("person", "dog", "cat", "chair", "bed", "cup")]
+    raw = {"status": "PLAN", "steps": [{**STEP, "stop_on": stop_on}, STEP], "watch": ["tv", "dog"]}
+    plan, errors, _ = v(raw)
     assert errors == [] and plan is not None
-    assert (
-        plan.watch_targets == ("person", "dog", "cat", "chair", "bed") and len(plan.watch_targets) == MAX_WATCH_CLASSES
-    )
-    assert plan.watch_dropped == ("cup", "tv")
-    assert plan.stop_targets == frozenset(plan.watch_targets)
+    first = plan.watch_set(1)
+    assert first.targets == ("person", "dog", "cat", "chair", "bed") and len(first.targets) == MAX_WATCH_CLASSES
+    assert [e.name for e in first.stops] == list(first.targets)
+    assert plan.watch_set(2).targets == ("tv", "dog") and plan.watch_set(2).stops == ()
+    assert plan.watch_dropped() == [{"step": 1, "classes": ["cup", "tv"]}]

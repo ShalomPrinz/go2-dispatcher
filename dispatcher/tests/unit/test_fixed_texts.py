@@ -47,7 +47,7 @@ NOTICE_ARGS = {
     "plan_complete": {},
     "checkpoint": {"n": 2},
     "failure": {"n": 2, "skill": "walk", "outcome": "error", "f": 1, "max_failures": 3},
-    "watch_hit": {"n": 2, "skill": "turn", "classes": "chair"},
+    "watch_hit": {"n": 2, "skill": "turn", "hits": "chair at 0.9 m (within_m 1)"},
 }
 
 # Texts already rendered through a function or a labelled part above.
@@ -70,11 +70,18 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
     "STATUS_NEEDS_MESSAGE": {"status": "ABORT"},
     "REPLAN_OUT_OF_RANGE": {"n": 3},
     "UNKNOWN_CLASS": {"key": "watch", "name": "wall"},
-    "UNKNOWN_CLASS_SUGGEST": {"key": "stop_on", "name": "chairs", "close": "chair"},
+    "UNKNOWN_CLASS_SUGGEST": {"key": "step 2 stop_on", "name": "chairs", "close": "chair"},
     "WATCH_LINE": {"items": "chair 12° 1.8 m; person not seen"},
     "WATCH_SEEN": {"target": "chair", "angle": 12, "distance": 1.8},
     "WATCH_SEEN_NO_DISTANCE": {"target": "chair", "angle": -30},
     "WATCH_NOT_SEEN": {"target": "person"},
+    "STOP_ON_MOVE_ONLY": {"n": 2, "skill": "detect_object"},
+    "STOP_ON_KEY": {"n": 2},
+    "STOP_HIT": {"target": "chair", "distance": 1.8},
+    "STOP_HIT_WITHIN": {"target": "chair", "distance": 0.9, "within_m": 1},
+    "STOP_HIT_NO_DISTANCE": {"target": "chair"},
+    "CALL_STOP_ON": {"items": "chair within 1 m, tv"},
+    "STOP_ON_WITHIN": {"target": "chair", "within_m": 1},
     "UNKNOWN_SKILL": {"skill": "fly", "available": "walk, turn"},
     "UNKNOWN_PARAM": {"param": "speed", "skill": "walk"},
     "MISSING_PARAM": {"param": "distance_m", "skill": "walk"},

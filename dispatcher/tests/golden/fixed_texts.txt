@@ -95,7 +95,7 @@ You asked to review results after step 2 of your previous plan. Its remaining st
 Your previous plan failed at step 2 (walk): error. This is failure 1 of 3. Revise the plan to avoid that failure, or return ABORT with a message if the task cannot be done.
 
 === notice watch_hit ===
-Your previous plan stopped after step 2 (turn) because a stop_on class was seen: chair. Its remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps.
+Your previous plan stopped after step 2 (turn) because its stop_on was met: chair at 0.9 m (within_m 1). Its remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps.
 
 === motion budget message ===
 this step needs 1.5 m of travel but only 0.5 m remain for this task
@@ -249,7 +249,8 @@ Rules:
 - status ASK: the task is ambiguous, and the robot state and the results so far cannot settle it. No steps. message is required: one clarifying question for the operator. The task ends; the answer arrives as a new task, with this task and your question under "Previous task".
 - A message that is not a robot task (a greeting, small talk, a general question): status DONE. No steps. message: one sentence that replies and says what the robot can do.
 - replan_after N: stop after step N and call you again before running the rest. Use it when later steps depend on what earlier steps find. Omit it to run the whole plan.
-- watch and stop_on: optional lists of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m. A stop_on class that is seen ends the plan there and you are called again; the remaining steps are dropped. At most 5 classes are used: stop_on first, then watch.
+- watch: optional list of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m.
+- stop_on: optional, on a turn or walk step only: a list of {"class": COCO name, "within_m": optional metres}, watched after that step. An entry that is seen, and with within_m seen at distance_m <= within_m (calibrated for 1-4 m), ends the plan there and you are called again; the remaining steps are dropped. At most 5 classes are watched after a step: its stop_on first, then watch.
 - To search for or approach an object, plan several turns or walks with watch or stop_on rather than a detect_object step after each move.
 - If a step fails, the rest of that plan is abandoned and you are called again with the failure.
 - The motion budget limits total travel and total rotation for this task. A plan that would exceed it is rejected before any step runs.
@@ -349,13 +350,19 @@ replan_after is only allowed with status PLAN
 replan_after must be between 1 and 3
 
 === WATCH_ONLY_PLAN ===
-watch and stop_on are only allowed with status PLAN
+watch is only allowed with status PLAN
+
+=== STOP_ON_MOVE_ONLY ===
+step 2 (detect_object): stop_on is only allowed on turn and walk steps
+
+=== STOP_ON_KEY ===
+step 2 stop_on
 
 === UNKNOWN_CLASS ===
 watch: 'wall' is not a COCO class
 
 === UNKNOWN_CLASS_SUGGEST ===
-stop_on: 'chairs' is not a COCO class; closest: chair
+step 2 stop_on: 'chairs' is not a COCO class; closest: chair
 
 === UNKNOWN_SKILL ===
 unknown skill 'fly'; available: walk, turn
@@ -428,6 +435,24 @@ chair -30° no distance
 
 === WATCH_NOT_SEEN ===
 person not seen
+
+=== STOP_HIT ===
+chair at 1.8 m
+
+=== STOP_HIT_WITHIN ===
+chair at 0.9 m (within_m 1)
+
+=== STOP_HIT_NO_DISTANCE ===
+chair with no distance
+
+=== CALL_STOP_ON ===
+stop_on=chair within 1 m, tv
+
+=== STOP_ON_WITHIN ===
+chair within 1 m
+
+=== STOP_ON_SEPARATOR (repr) ===
+', '
 
 === VERIFICATION_FAILED ===
 verification failed

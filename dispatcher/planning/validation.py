@@ -16,7 +16,7 @@ from contract.vision import COCO_CLASSES
 from .. import prompts
 from ..models import ToolCall
 from ..registry import Registry
-from .plan import Plan
+from .plan import WATCH_SKILLS, Plan
 from .schema import TOOL_NAME
 
 __all__ = [
@@ -67,10 +67,14 @@ def _semantic_errors(plan: Plan) -> list[str]:
             errors.append(prompts.REPLAN_ONLY_PLAN)
         elif not 1 <= plan.replan_after <= n:
             errors.append(prompts.REPLAN_OUT_OF_RANGE.format(n=n))
-    if (plan.watch or plan.stop_on) and s != "PLAN":
+    if plan.watch and s != "PLAN":
         errors.append(prompts.WATCH_ONLY_PLAN)
-    for key, names in (("stop_on", plan.stop_on), ("watch", plan.watch)):
-        errors.extend(_unknown_class(key, name) for name in dict.fromkeys(names) if name not in COCO_CLASSES)
+    for i, step in enumerate(plan.steps, start=1):
+        if step.stop_on and step.skill not in WATCH_SKILLS:
+            errors.append(prompts.STOP_ON_MOVE_ONLY.format(n=i, skill=step.skill))
+        key = prompts.STOP_ON_KEY.format(n=i)
+        errors.extend(_unknown_class(key, name) for name in step.stops() if name not in COCO_CLASSES)
+    errors.extend(_unknown_class("watch", name) for name in dict.fromkeys(plan.watch) if name not in COCO_CLASSES)
     return errors
 
 

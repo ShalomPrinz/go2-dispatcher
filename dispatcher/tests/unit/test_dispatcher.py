@@ -24,6 +24,7 @@ from dispatcher.models import (
     Sighting,
     SkillError,
     StopCause,
+    StopOn,
     ToolCall,
     WatchResult,
 )
@@ -881,34 +882,60 @@ def test_service_loss_during_a_stop_keeps_the_stop_outcome(tmp_path, registry):
 # --- watch (dispatcher/docs/loop-and-context.md) --------------------------------------------------------------------
 
 
-def watch_plan(*steps, watch=(), stop_on=()):
-    return Plan(status="PLAN", steps=list(steps), watch=list(watch), stop_on=list(stop_on))
+def watch_plan(*steps, watch=()):
+    return Plan(status="PLAN", steps=list(steps), watch=list(watch))
 
 
-def test_watch_runs_after_ok_turn_and_walk_only_and_a_stop_on_class_ends_the_plan(tmp_path, registry):
+def stop(step, *entries):
+    """``step`` with ``stop_on``; an entry is a class or ``(class, within_m)``."""
+    pairs = [(e, None) if isinstance(e, str) else e for e in entries]
+    return step.model_copy(update={"stop_on": [StopOn.model_validate({"class": c, "within_m": w}) for c, w in pairs]})
+
+
+def test_watch_runs_after_ok_turn_and_walk_only_and_stop_on_ends_the_plan_only_on_its_step(tmp_path, registry):
     chair = Sighting(angle_deg=12.0, distance_m=1.8, confidence=0.9)
     watches = [
-        WatchResult(seen={"chair": None, "person": None}, duration_ms=200.0),
+        WatchResult(seen={"chair": chair}, duration_ms=200.0),  # step 2 has no stop_on: the plan goes on
         WatchResult(seen={"chair": chair, "person": None}, duration_ms=300.0),
     ]
     executor = FakeExecutor([exec_result()] * 3, fresh=state("standing"), watches=watches)
-    p = watch_plan(detect(), walk(), turn(), walk(), watch=["person"], stop_on=["chair"])
+    p = watch_plan(detect(), walk(), stop(turn(), "chair"), walk(), watch=["chair", "person"])
     r = Rig(tmp_path, registry, [p, done()], executor=executor)
     o = r.run()
     assert o.outcome == "DONE"
     assert executor.watched == [("chair", "person")] * 2  # not after detect_object; the last walk never ran
     assert reasons(o) == ["initial", "watch_hit"]
     user = r.user(1)
-    assert "3. turn(direction=left, angle_deg=90) -> ok\n   watch: chair 12° 1.8 m; person not seen" in user
+    assert (
+        "3. turn(direction=left, angle_deg=90; stop_on=chair) -> ok\n   watch: chair 12° 1.8 m; person not seen" in user
+    )
     assert "## Remaining plan\n(none)" in user
-    assert prompts.notice("watch_hit", n=3, skill="turn", classes="chair") in user
+    assert prompts.notice("watch_hit", n=3, skill="turn", hits="chair at 1.8 m") in user
     steps = records(o, "step_result")
     assert [(s["watch"], s["watch_ms"], s["watch_error"]) for s in steps] == [
         (None, None, None),
-        ({"chair": None, "person": None}, 200.0, None),
+        ({"chair": chair.model_dump()}, 200.0, None),
         ({"chair": chair.model_dump(), "person": None}, 300.0, None),
     ]
+    assert records(o, "plan")[0]["plan"]["steps"][2]["stop_on"] == [{"class": "chair", "within_m": None}]
     assert records(o, "plan")[0]["watch_dropped"] == []
+
+
+def test_stop_on_within_m_needs_a_distance_at_or_under_it(tmp_path, registry):
+    def seen(d):
+        return WatchResult(seen={"chair": Sighting(angle_deg=0.0, distance_m=d, confidence=0.9)}, duration_ms=1.0)
+
+    executor = FakeExecutor([exec_result()] * 3, fresh=state("standing"), watches=[seen(None), seen(1.8), seen(0.9)])
+    p = watch_plan(*[stop(walk(), ("chair", 1.0))] * 3)
+    r = Rig(tmp_path, registry, [p, done()], executor=executor)
+    o = r.run()
+    assert reasons(o) == ["initial", "watch_hit"] and len(executor.watched) == 3
+    user = r.user(1)
+    # a class only in the step's stop_on is on its watch line too; the step line shows the condition
+    assert (
+        "2. walk(direction=forward, distance_m=0.5; stop_on=chair within 1 m) -> ok\n   watch: chair 0° 1.8 m" in user
+    )
+    assert prompts.notice("watch_hit", n=3, skill="walk", hits="chair at 0.9 m (within_m 1)") in user
 
 
 def test_a_watch_error_shows_unavailable_and_is_not_a_failure(tmp_path, registry):
@@ -916,11 +943,11 @@ def test_a_watch_error_shows_unavailable_and_is_not_a_failure(tmp_path, registry
     executor = FakeExecutor(
         [exec_result()] * 2, fresh=state("standing"), watches=[WatchResult(seen=None, duration_ms=5000.0, error=error)]
     )
-    r = Rig(tmp_path, registry, [watch_plan(walk(), turn(), stop_on=["chair"]), done()], executor=executor)
+    r = Rig(tmp_path, registry, [watch_plan(stop(walk(), "chair"), turn()), done()], executor=executor)
     o = r.run()
     assert o.outcome == "DONE" and o.failures == 0
     assert reasons(o) == ["initial", "plan_complete"]
-    assert "1. walk(direction=forward, distance_m=0.5) -> ok\n   watch: unavailable\n2." in r.user(1)
+    assert "1. walk(direction=forward, distance_m=0.5; stop_on=chair) -> ok\n   watch: unavailable\n2." in r.user(1)
     first = records(o, "step_result")[0]
     assert first["watch"] is None and first["watch_ms"] == 5000.0
     assert first["watch_error"] == {"code": "vision_unavailable", "message": "VisionUnavailable: no reply within 5s"}

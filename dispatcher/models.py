@@ -5,7 +5,17 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, SerializerFunctionWrapHandler, StrictInt, model_serializer
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+    model_serializer,
+    model_validator,
+)
 
 from contract.policy import MotionCost
 
@@ -150,6 +160,27 @@ class ToolCall(Model):
     input: Any
 
 
+def lower_class(name: Any) -> Any:
+    # COCO names are lowercase, as detect_object reads its target
+    return name.strip().lower() if isinstance(name, str) else name
+
+
+class StopOn(Model):
+    """One ``stop_on`` entry of a step: ``{"class": ..., "within_m": ...}`` (dispatcher/docs/loop-and-context.md)."""
+
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
+
+    name: StrictStr = Field(alias="class")  # a COCO class; built with model_validate, as "class" is a keyword
+    within_m: StrictFloat | None = Field(default=None, gt=0, allow_inf_nan=False)  # None: seen at any distance
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalise_class(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "class" in data:
+            data = {**data, "class": lower_class(data["class"])}
+        return data
+
+
 class StepRef(Model):
     """Which plan step this is; every recorded step has one, built once (dispatcher/docs/run-log.md)."""
 
@@ -157,6 +188,7 @@ class StepRef(Model):
     plan_step: StrictInt  # 1-based position within that plan
     skill: str
     params: dict[str, Any]  # filled + normalised; raw as received for a bounds rejection
+    stop_on: list[StopOn] = []  # the plan step's distinct stop_on entries
 
 
 Verdict = Literal["verified", "failed", "unverified", "unavailable"]

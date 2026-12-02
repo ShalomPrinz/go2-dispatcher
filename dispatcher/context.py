@@ -10,7 +10,16 @@ from typing import Any, Literal
 
 from . import prompts
 from .llm.surface import PromptSurface
-from .models import GoalMiss, ObstacleDistances, ReturnReason, RobotState, Sighting, StepResult, TaskSummary
+from .models import (
+    GoalMiss,
+    ObstacleDistances,
+    ReturnReason,
+    RobotState,
+    Sighting,
+    StepResult,
+    StopOn,
+    TaskSummary,
+)
 from .planning.bounds import cut_message
 from .planning.budget import MotionBudget
 from .planning.plan import MAX_WATCH_CLASSES, PlanStep
@@ -69,8 +78,16 @@ def format_params(skill: str, params: dict[str, Any], registry: Registry) -> str
     return _pairs(declared + extra)
 
 
-def format_call(skill: str, params: dict[str, Any], registry: Registry) -> str:
-    return f"{skill}({format_params(skill, params, registry)})"
+def format_call(skill: str, params: dict[str, Any], registry: Registry, stop_on: Sequence[StopOn] = ()) -> str:
+    """``skill(params)``, with the step's ``stop_on`` after the params (dispatcher/docs/loop-and-context.md)."""
+    parts = [format_params(skill, params, registry)]
+    if stop_on:
+        items = (
+            e.name if e.within_m is None else prompts.STOP_ON_WITHIN.format(target=e.name, within_m=_num(e.within_m))
+            for e in stop_on
+        )
+        parts.append(prompts.CALL_STOP_ON.format(items=prompts.STOP_ON_SEPARATOR.join(items)))
+    return f"{skill}({'; '.join(p for p in parts if p)})"
 
 
 def _observations(sr: StepResult, registry: Registry) -> str:
@@ -107,7 +124,7 @@ def fault_note(sr: StepResult) -> str | None:
 def render_step(sr: StepResult, registry: Registry, *, numbered: bool) -> str:
     """One line for a recorded step. ``numbered=False`` drops the ``{index}. `` prefix.
     Never includes stderr or tracebacks."""
-    call = format_call(sr.ref.skill, sr.ref.params, registry)
+    call = format_call(sr.ref.skill, sr.ref.params, registry, sr.ref.stop_on)
     if sr.outcome in NOT_DISPATCHED_OUTCOMES or sr.dispatch is None:
         return f"{prompts.NOT_DISPATCHED_PREFIX}{call} -> {_failure_text(sr)}"
     if sr.outcome == "ok":
@@ -122,7 +139,8 @@ def render_step(sr: StepResult, registry: Registry, *, numbered: bool) -> str:
 
 def render_remaining(plan_step: int, step: PlanStep, registry: Registry, tag: RemainingTag) -> str:
     """A Remaining plan line (dispatcher/docs/loop-and-context.md); raw params."""
-    return f"{plan_step}. {format_call(step.skill, step.params, registry)} [{tag}]"
+    call = format_call(step.skill, step.params, registry, list(step.stops().values()))
+    return f"{plan_step}. {call} [{tag}]"
 
 
 # --- user message ----------------------------------------------------------------------------
@@ -143,8 +161,8 @@ class Feedback:
     stop_at: int | None = None  # checkpoint
     failed: StepResult | None = None  # failure: the failed or rejected step
     failures: int = 0  # failure: failure count including it
-    hit: StepResult | None = None  # watch_hit: the step after which a stop_on class was seen
-    seen: tuple[str, ...] = ()  # watch_hit: the stop_on classes seen, in watch order
+    hit: StepResult | None = None  # watch_hit: the step whose stop_on was met
+    hits: tuple[tuple[StopOn, Sighting], ...] = ()  # watch_hit: the entries met, in the step's stop_on order
 
     @classmethod
     def plan_complete(cls) -> Feedback:
@@ -160,9 +178,9 @@ class Feedback:
         return cls("failure", _numbered_after(steps, ran), "abandoned", failed=failed, failures=failures)
 
     @classmethod
-    def watch_hit(cls, hit: StepResult, seen: Sequence[str]) -> Feedback:
+    def watch_hit(cls, hit: StepResult, hits: Sequence[tuple[StopOn, Sighting]]) -> Feedback:
         """The rest of the plan is dropped, so nothing is listed as remaining."""
-        return cls("watch_hit", hit=hit, seen=tuple(seen))
+        return cls("watch_hit", hit=hit, hits=tuple(hits))
 
     def notice(self, max_failures: int) -> str:
         if self.return_reason == "checkpoint":
@@ -182,7 +200,8 @@ class Feedback:
         if self.return_reason == "watch_hit":
             assert self.hit is not None  # set by Feedback.watch_hit
             ref = self.hit.ref
-            return prompts.notice("watch_hit", n=ref.plan_step, skill=ref.skill, classes=", ".join(self.seen))
+            hits = prompts.WATCH_SEPARATOR.join(_stop_hit(e, s) for e, s in self.hits)
+            return prompts.notice("watch_hit", n=ref.plan_step, skill=ref.skill, hits=hits)
         return prompts.notice(self.return_reason)
 
 
@@ -274,6 +293,14 @@ def _sighting(target: str, s: Sighting | None) -> str:
     if s.distance_m is None:
         return prompts.WATCH_SEEN_NO_DISTANCE.format(target=target, angle=angle)
     return prompts.WATCH_SEEN.format(target=target, angle=angle, distance=_num(s.distance_m))
+
+
+def _stop_hit(entry: StopOn, s: Sighting) -> str:
+    if s.distance_m is None:  # only an entry without within_m is met with no distance
+        return prompts.STOP_HIT_NO_DISTANCE.format(target=entry.name)
+    if entry.within_m is None:
+        return prompts.STOP_HIT.format(target=entry.name, distance=_num(s.distance_m))
+    return prompts.STOP_HIT_WITHIN.format(target=entry.name, distance=_num(s.distance_m), within_m=_num(entry.within_m))
 
 
 def watch_line(sr: StepResult) -> str | None:

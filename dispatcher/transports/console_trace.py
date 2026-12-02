@@ -158,7 +158,8 @@ class ConsoleTrace:
                 self._shown_message = plan.message
                 lines = [self._style(head, BOLD)]
                 lines += [
-                    f"  {i}. {format_call(s.skill, s.params, self._registry)}" for i, s in enumerate(plan.steps, 1)
+                    f"  {i}. {format_call(s.skill, s.params, self._registry, list(s.stops().values()))}"
+                    for i, s in enumerate(plan.steps, 1)
                 ]
                 self._line("\n".join(lines))
             case PlanInvalid(check=check):

@@ -153,7 +153,13 @@ def precheck(plan: Plan, stop_at: int, registry: Registry, budget: MotionBudget,
         if filled is None:
             return PrecheckResult(
                 rejection=StepResult(
-                    ref=StepRef(call_index=call_index, plan_step=i, skill=step.skill, params=dict(step.params)),
+                    ref=StepRef(
+                        call_index=call_index,
+                        plan_step=i,
+                        skill=step.skill,
+                        params=dict(step.params),
+                        stop_on=list(step.stops().values()),
+                    ),
                     outcome="rejected",
                     error_code=BOUNDS_ERROR_CODE,
                     error_message=cut_message("; ".join(violations)),
@@ -169,7 +175,13 @@ def precheck(plan: Plan, stop_at: int, registry: Registry, budget: MotionBudget,
         if kind is not None:
             return PrecheckResult(
                 rejection=StepResult(
-                    ref=StepRef(call_index=call_index, plan_step=i, skill=step.skill, params=dict(filled)),
+                    ref=StepRef(
+                        call_index=call_index,
+                        plan_step=i,
+                        skill=step.skill,
+                        params=dict(filled),
+                        stop_on=list(step.stops().values()),
+                    ),
                     outcome="motion_budget_exceeded",
                     error_code=BUDGET_ERROR_CODE,
                     error_message=cut_message(sim.exceeded_message(kind, cost)),

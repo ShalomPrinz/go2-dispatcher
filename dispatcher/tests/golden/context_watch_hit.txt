@@ -17,11 +17,11 @@ Model calls: 1 of 20
 ## Executed so far
 1. walk(direction=forward, distance_m=1) -> ok
    watch: unavailable
-2. turn(direction=left, angle_deg=45) -> ok
+2. turn(direction=left, angle_deg=45; stop_on=chair within 2 m, dog) -> ok
    watch: chair 12.04° 1.8 m; dog -30° no distance; person not seen
 
 ## Remaining plan
 (none)
 
 ## Notice
-Your previous plan stopped after step 2 (turn) because a stop_on class was seen: chair. Its remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps.
+Your previous plan stopped after step 2 (turn) because its stop_on was met: chair at 1.8 m (within_m 2); dog with no distance. Its remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps.

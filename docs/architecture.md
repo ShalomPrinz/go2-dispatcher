@@ -168,7 +168,7 @@ go2-dispatcher/
 | Term | Meaning |
 |---|---|
 | Task | One operator message, carried out from receipt to a final outcome. |
-| Plan | One `submit_plan` reply: `status`, `steps`, optional `replan_after`, `watch`, `stop_on`, `message`. |
+| Plan | One `submit_plan` reply: `status`, `steps` (a `turn` or `walk` step optionally with `stop_on`), optional `replan_after`, `watch`, `message`. |
 | Step | One skill call inside a plan. |
 | Skill | A robot capability the model can call, defined by a folder in `skills` holding its `SKILL.md` and code. |
 | Utility | `stop_move` or `read_state`: run like a skill, never offered to the model. |
@@ -177,7 +177,7 @@ go2-dispatcher/
 | Failure | A step outcome of `error`, `timeout`, `malformed`, `rejected` or `motion_budget_exceeded`. |
 | Horizon | Maximum number of steps allowed in one plan (`loop.planning_horizon`). |
 | Checkpoint | `replan_after = N`: the model asks to be called again after step N of its plan. |
-| Watch | The plan's `watch` and `stop_on` classes, looked for once after each `turn` and `walk` step that ends ok; a seen `stop_on` class ends the plan ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#watch)). |
+| Watch | The plan's `watch` classes plus the step's own `stop_on` classes, looked for once after each `turn` and `walk` step that ends ok; a met `stop_on` entry (seen, and within its optional `within_m`) ends the plan ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#watch)). |
 | Posture | `standing`, `sitting` or `unknown`, derived from sampled robot state. |
 | Stop path | Kill the running skill's process group and `stop` through the robot service; if it does not confirm within 500 ms, send `StopMove` from a fresh process. |
 | Backend | `real` (Unitree SDK over DDS, in the robot service) or `stub` (`SimRobot` in the robot service, with fault injection). |

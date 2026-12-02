@@ -31,6 +31,7 @@ from dispatcher.models import (
     StepDispatch,
     StepRef,
     StepResult,
+    StopOn,
     TaskSummary,
 )
 from dispatcher.planning.budget import MotionBudget
@@ -228,7 +229,14 @@ def test_after_checkpoint(registry, update_golden):
     plan = [
         PlanStep(skill="walk", params={"direction": "forward", "distance_m": 1.5}),
         PlanStep(skill="detect_object", params={"target": "chair"}),
-        PlanStep(skill="turn", params={"direction": "left"}),
+        PlanStep(
+            skill="turn",
+            params={"direction": "left"},
+            stop_on=[
+                StopOn.model_validate({"class": "chair", "within_m": 1.5}),
+                StopOn.model_validate({"class": "tv"}),
+            ],
+        ),
     ]
     steps = [ok_step(1, "walk", {"direction": "forward", "distance_m": 1.5})]
     inp = make_input(
@@ -239,6 +247,7 @@ def test_after_checkpoint(registry, update_golden):
     )
     text = build_user_message(inp, registry)
     assert "2. detect_object(target=chair) [pending]" in text
+    assert "3. turn(direction=left; stop_on=chair within 1.5 m, tv) [pending]" in text
     assert "You asked to review results after step 1 of your previous plan." in text
     check_golden("context_checkpoint.txt", text, update_golden)
 
@@ -254,12 +263,19 @@ def test_after_watch_hit(registry, update_golden):
         "dog": Sighting(angle_deg=-30, distance_m=None, confidence=0.5),
         "person": None,
     }
-    hit = ok_step(2, "turn", turn).model_copy(update={"watch": seen, "watch_ms": 300.0})
-    inp = make_input(llm_calls=1, steps=[unavailable, hit], feedback=Feedback.watch_hit(hit, ["chair"]))
+    stop_on = [StopOn.model_validate({"class": "chair", "within_m": 2.0}), StopOn.model_validate({"class": "dog"})]
+    hit = ok_step(2, "turn", turn)
+    hit = hit.model_copy(
+        update={"ref": hit.ref.model_copy(update={"stop_on": stop_on}), "watch": seen, "watch_ms": 300.0}
+    )
+    hits = [(stop_on[0], seen["chair"]), (stop_on[1], seen["dog"])]
+    inp = make_input(llm_calls=1, steps=[unavailable, hit], feedback=Feedback.watch_hit(hit, hits))
     text = build_user_message(inp, registry)
     assert "1. walk(direction=forward, distance_m=1) -> ok\n   watch: unavailable\n2." in text
+    assert "2. turn(direction=left, angle_deg=45; stop_on=chair within 2 m, dog) -> ok\n   watch: chair 12.04°" in text
     assert "   watch: chair 12.04° 1.8 m; dog -30° no distance; person not seen" in text
     assert "## Remaining plan\n(none)" in text
+    assert "after step 2 (turn) because its stop_on was met: chair at 1.8 m (within_m 2); dog with no distance." in text
     check_golden("context_watch_hit.txt", text, update_golden)
 
 

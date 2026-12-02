@@ -41,7 +41,7 @@ from .models import (
 )
 from .planning.bounds import cut_message, precheck
 from .planning.budget import MotionBudget
-from .planning.plan import WATCH_SKILLS
+from .planning.plan import stop_hits
 from .planning.validation import PlanCheck, check_reply
 from .planning.verification import verify
 from .registry import Registry
@@ -543,16 +543,21 @@ class Dispatcher:
             self._record(t, pre.rejection)
             return Feedback.failure(plan.steps, pre.rejection, t.failures, ran=0)
 
-        targets = plan.watch_targets
         for i, step in enumerate(plan.steps[:stop_at], start=1):
             self._check_interrupts(t)
-            ref = StepRef(call_index=t.llm_calls, plan_step=i, skill=step.skill, params=pre.filled[i - 1])
+            ref = StepRef(
+                call_index=t.llm_calls,
+                plan_step=i,
+                skill=step.skill,
+                params=pre.filled[i - 1],
+                stop_on=list(step.stops().values()),
+            )
             self._check_precondition(t, ref)
-            sr = self._run_step(t, ref, targets if step.skill in WATCH_SKILLS else ())
+            watch = plan.watch_set(i)
+            sr = self._run_step(t, ref, watch.targets)
             if sr.is_failure:  # a failing outcome or a failed verdict (dispatcher/docs/loop-and-context.md)
                 return Feedback.failure(plan.steps, sr, t.failures, ran=i)
-            seen = sr.watch or {}
-            hits = [c for c in targets if c in plan.stop_targets and seen.get(c) is not None]
+            hits = stop_hits(watch.stops, sr.watch or {})
             if hits:  # the rest of the plan is dropped (dispatcher/docs/loop-and-context.md)
                 return Feedback.watch_hit(sr, hits)
         if stop_at < len(plan.steps):

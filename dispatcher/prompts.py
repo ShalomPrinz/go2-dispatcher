@@ -46,6 +46,8 @@ __all__ = [
     "REPLAN_ONLY_PLAN",
     "REPLAN_OUT_OF_RANGE",
     "WATCH_ONLY_PLAN",
+    "STOP_ON_MOVE_ONLY",
+    "STOP_ON_KEY",
     "UNKNOWN_CLASS",
     "UNKNOWN_CLASS_SUGGEST",
     "UNKNOWN_SKILL",
@@ -73,6 +75,12 @@ __all__ = [
     "WATCH_SEEN",
     "WATCH_SEEN_NO_DISTANCE",
     "WATCH_NOT_SEEN",
+    "STOP_HIT",
+    "STOP_HIT_WITHIN",
+    "STOP_HIT_NO_DISTANCE",
+    "CALL_STOP_ON",
+    "STOP_ON_WITHIN",
+    "STOP_ON_SEPARATOR",
     "VERIFICATION_FAILED",
     "VERIFICATION_FAILED_DETAIL",
     "GOAL_NOT_REACHED",
@@ -100,7 +108,8 @@ Rules:
 - status ASK: the task is ambiguous, and the robot state and the results so far cannot settle it. No steps. message is required: one clarifying question for the operator. The task ends; the answer arrives as a new task, with this task and your question under "Previous task".
 - A message that is not a robot task (a greeting, small talk, a general question): status DONE. No steps. message: one sentence that replies and says what the robot can do.
 - replan_after N: stop after step N and call you again before running the rest. Use it when later steps depend on what earlier steps find. Omit it to run the whole plan.
-- watch and stop_on: optional lists of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m. A stop_on class that is seen ends the plan there and you are called again; the remaining steps are dropped. At most {max_watch} classes are used: stop_on first, then watch.
+- watch: optional list of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m.
+- stop_on: optional, on a turn or walk step only: a list of {{"class": COCO name, "within_m": optional metres}}, watched after that step. An entry that is seen, and with within_m seen at distance_m <= within_m (calibrated for 1-4 m), ends the plan there and you are called again; the remaining steps are dropped. At most {max_watch} classes are watched after a step: its stop_on first, then watch.
 - To search for or approach an object, plan several turns or walks with watch or stop_on rather than a detect_object step after each move.
 - If a step fails, the rest of that plan is abandoned and you are called again with the failure.
 - The motion budget limits total travel and total rotation for this task. A plan that would exceed it is rejected before any step runs.
@@ -170,7 +179,7 @@ NOTICES: dict[str, str] = {
         "with a message if the task cannot be done."
     ),
     "watch_hit": (
-        "Your previous plan stopped after step {n} ({skill}) because a stop_on class was seen: {classes}. Its "
+        "Your previous plan stopped after step {n} ({skill}) because its stop_on was met: {hits}. Its "
         "remaining steps were dropped. Return DONE with a message if the task is complete; otherwise plan the next steps."
     ),
 }
@@ -178,7 +187,7 @@ NOTICES: dict[str, str] = {
 
 def notice(reason: str, **args: Any) -> str:
     """Notice for a return reason. ``checkpoint`` needs ``n``; ``failure`` needs ``n``,
-    ``skill``, ``outcome``, ``f``, ``max_failures``; ``watch_hit`` needs ``n``, ``skill``, ``classes``.
+    ``skill``, ``outcome``, ``f``, ``max_failures``; ``watch_hit`` needs ``n``, ``skill``, ``hits``.
     Unknown reason → KeyError."""
     return NOTICES[reason].format(**args)
 
@@ -208,7 +217,9 @@ STATUS_NO_STEPS = "status {status} must have no steps"
 STATUS_NEEDS_MESSAGE = "status {status} needs a message"
 REPLAN_ONLY_PLAN = "replan_after is only allowed with status PLAN"
 REPLAN_OUT_OF_RANGE = "replan_after must be between 1 and {n}"
-WATCH_ONLY_PLAN = "watch and stop_on are only allowed with status PLAN"
+WATCH_ONLY_PLAN = "watch is only allowed with status PLAN"
+STOP_ON_MOVE_ONLY = "step {n} ({skill}): stop_on is only allowed on turn and walk steps"
+STOP_ON_KEY = "step {n} stop_on"  # the {key} of UNKNOWN_CLASS for a step's stop_on
 UNKNOWN_CLASS = "{key}: '{name}' is not a COCO class"
 UNKNOWN_CLASS_SUGGEST = "{key}: '{name}' is not a COCO class; closest: {close}"
 
@@ -245,6 +256,14 @@ WATCH_SEPARATOR = "; "
 WATCH_SEEN = "{target} {angle}° {distance} m"
 WATCH_SEEN_NO_DISTANCE = "{target} {angle}° no distance"
 WATCH_NOT_SEEN = "{target} not seen"
+# a met stop_on entry in the watch_hit notice's {hits}, joined with WATCH_SEPARATOR
+STOP_HIT = "{target} at {distance} m"
+STOP_HIT_WITHIN = "{target} at {distance} m (within_m {within_m})"
+STOP_HIT_NO_DISTANCE = "{target} with no distance"
+# a step's stop_on inside its call, after the params; entries joined with STOP_ON_SEPARATOR
+CALL_STOP_ON = "stop_on={items}"
+STOP_ON_WITHIN = "{target} within {within_m} m"
+STOP_ON_SEPARATOR = ", "
 
 # A failed verdict and detected faults, as the model reads them (dispatcher/docs/loop-and-context.md)
 VERIFICATION_FAILED = "verification failed"  # the failure notice's {outcome} for an ok step
