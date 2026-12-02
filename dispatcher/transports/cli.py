@@ -71,6 +71,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("task", metavar="TASK")
     sub.add_parser("catalog", help="print system text, catalog, tool schema and registry hash")
     sub.add_parser("state", help="read the robot state and print it as JSON")
+    sub.add_parser("fetch-weights", help="download the robot.yolo_weights file if missing (needs the vision extra)")
     rep = sub.add_parser("report", help="print a latency report from existing run logs")
     rep.add_argument("folder", type=Path, nargs="?", metavar="FOLDER", help="log folder (default: the study folder)")
     rep.add_argument("--since", type=_since, metavar="WHEN", help="first task start, YYYY-MM-DD[THH:MM], local time")
@@ -128,6 +129,13 @@ def cmd_state(cfg) -> int:
         return EXIT_FAIL
     print(json.dumps(dataclasses.asdict(state), indent=2))
     return EXIT_OK
+
+
+def cmd_fetch_weights(cfg) -> int:
+    try:
+        return app.fetch_weights(cfg)  # the downloader prints its own status and errors
+    except KeyboardInterrupt:
+        return EXIT_SIGINT
 
 
 def cmd_reset_stub(cfg) -> int:
@@ -228,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.reset_stub and args.command is not None:
         parser.error("--reset-stub takes no command")
     if not args.reset_stub and args.command is None:
-        parser.error("a command is required (run, catalog, state, report) or --reset-stub")
+        parser.error("a command is required (run, catalog, state, fetch-weights, report) or --reset-stub")
     try:
         return _run_command(args)
     except StartupError as e:
@@ -246,6 +254,8 @@ def _run_command(args: argparse.Namespace) -> int:
         return cmd_catalog(cfg)
     if args.command == "state":
         return cmd_state(cfg)
+    if args.command == "fetch-weights":
+        return cmd_fetch_weights(cfg)
     return cmd_run(cfg, args.task)
 
 

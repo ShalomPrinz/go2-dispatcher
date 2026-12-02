@@ -15,6 +15,7 @@ uv run lint-imports                            # import contracts (package bound
 uv run basedpyright <files>                    # type check; must pass on changed files before a commit
 uv run pytest -m integration                   # real subprocesses on the stub backend
 uv run go2 catalog                             # system text, catalog, tool schema, registry hash; no key needed
+uv run go2 fetch-weights                       # download the robot.yolo_weights file if missing (needs the vision extra)
 uv run go2 state                               # stub state as JSON
 uv run go2 run "turn left 90 degrees"          # one task on the stub (needs ANTHROPIC_API_KEY in .env)
 uv run go2 --reset-stub                        # reset the stub posture and exit

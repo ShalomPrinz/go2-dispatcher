@@ -181,9 +181,9 @@ forbidden_modules = [
 
 [[tool.importlinter.contracts]]
 name = "Only the vision service imports the detector stack"
-type = "protected"                      # no other process loads torch, ultralytics or cv2
+type = "protected"                      # only the vision service and its weights downloader load torch, ultralytics or cv2
 protected_modules = ["services.vision.detectors", "services.vision.service", "ultralytics", "cv2"]
-allowed_importers = ["services.vision.service", "services.vision.detectors", "services.vision.tests"]
+allowed_importers = ["services.vision.service", "services.vision.detectors", "services.vision.fetch_weights", "services.vision.tests"]
 
 [[tool.importlinter.contracts]]
 name = "The analysis package reads logs only"

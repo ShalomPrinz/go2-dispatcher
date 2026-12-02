@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib
 import os
+import subprocess
+import sys
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -38,10 +40,12 @@ from .runlog.writer import RunLogFactory
 __all__ = [
     "build_dispatcher",
     "build_executor",
+    "fetch_weights",
     "load_prompt_surface",
     "make_planner",
     "read_robot_state",
     "reset_stub",
+    "FETCH_WEIGHTS_MODULE",
     "MISSING_API_KEY",
     "STOP_MOVE_TIMEOUT_S",
     "TEST_PLANNER_ENV",
@@ -49,6 +53,7 @@ __all__ = [
 
 TEST_PLANNER_ENV = "GO2_TEST_PLANNER"  # "module:factory" (tests only)
 MISSING_API_KEY = "Missing {env}."
+FETCH_WEIGHTS_MODULE = "services.vision.fetch_weights"  # its CLI contract: services/vision/docs/vision.md
 STOP_MOVE_TIMEOUT_S = STOP_MOVE.policy.timeout_s({})  # the bot's shutdown backstop waits this + its margin
 
 
@@ -126,6 +131,13 @@ def read_robot_state(cfg: Config) -> RobotState | None:
     """The ``read_state`` utility's state, read with its own DDS, not through the robot service (``go2 state``)."""
     response = run_utility(READ_STATE, ChildEnv(cfg).for_service(), cfg.base_dir).response
     return response.state_after if response is not None else None
+
+
+def fetch_weights(cfg: Config) -> int:
+    """Run the vision downloader for ``robot.yolo_weights`` with inherited output (``go2 fetch-weights``); its exit
+    code. Run as a subprocess so the dispatcher never imports ultralytics (docs/running.md)."""
+    argv = [sys.executable, "-m", FETCH_WEIGHTS_MODULE, str(cfg.robot.yolo_weights)]
+    return subprocess.run(argv, cwd=cfg.base_dir, stdin=subprocess.DEVNULL, check=False).returncode
 
 
 def reset_stub(cfg: Config) -> None:

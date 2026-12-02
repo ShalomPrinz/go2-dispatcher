@@ -33,7 +33,7 @@ uv run lint-imports                            # import contracts; must pass bef
 - `skills` and `dispatcher` import only `services.vision.protocol` and `services.vision.client`; these modules never import a detector, the service or a third-party package ([vision.md](docs/vision.md#the-package)).
 - `vision` imports `contract` and `services.backend` only: `detectors/stub.py` reads the pose from `services.backend.stub_state` (world objects come from `contract.stub`) and `detectors/real.py` calls `services.backend.dds.init_dds` ([vision.md](docs/vision.md#design-decisions)). `vision` and `robot` never import each other.
 - Third-party imports (`ultralytics`, `cv2`, `numpy`, `unitree_sdk2py`) live inside methods in `detectors/real.py`; importing any `vision` module needs only the standard library.
-- The weights file is never downloaded automatically; a missing file is `weights_missing`.
+- The service never downloads weights; a missing file is `weights_missing`. Only `fetch_weights.py` downloads, on `go2 fetch-weights`.
 - The service only reads the camera: it never creates a `SportClient`.
 - The dispatcher starts the service by `protocol.SERVICE_MODULE` and never imports `services.vision.service`.
 - The box thresholds in `boxes.py` are shared by both detectors; a change there changes stub and real results together.
