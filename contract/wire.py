@@ -4,11 +4,25 @@ multiprocessing.connection on a Unix socket, never pickle. Standard library only
 from __future__ import annotations
 
 import json
-from multiprocessing.connection import _ConnectionBase as Conn  # what Client() and Listener.accept() return
+from types import TracebackType
+from typing import Protocol
 
 __all__ = ["FAMILY", "Conn", "decode", "encode"]
 
 FAMILY = "AF_UNIX"
+
+
+class Conn(Protocol):
+    """What callers use of a ``multiprocessing.connection`` connection (Client() and Listener.accept() return one)."""
+
+    def send_bytes(self, buf: bytes, /) -> None: ...
+    def recv_bytes(self, maxlength: int | None = None, /) -> bytes: ...
+    def poll(self, timeout: float | None = 0.0, /) -> bool: ...
+    def close(self) -> None: ...
+    def __enter__(self) -> Conn: ...
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None, /
+    ) -> None: ...
 
 
 def encode(message: dict) -> bytes:
