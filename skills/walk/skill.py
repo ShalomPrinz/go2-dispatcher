@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from contract import policy
 from contract.runtime import SkillOutcome
 from services.robot import ramp
-from services.robot.protocol import MoveTarget
 from skills.runtime import motion, runner
 
 VELOCITY_MPS = 0.6  # m/s, unverified on the robot above 0.5 m/s (skills.md)
@@ -18,15 +15,16 @@ LEAD_S = (
 )  # start-ramp time of an open-loop walk, when no fresh position is readable at the start (robot.md)
 # direction -> (vx, vy) as multiples of VELOCITY_MPS
 DIRECTION_VECTORS = {"forward": (1, 0), "backward": (-1, 0), "left": (0, 1), "right": (0, -1)}
+MOVE = motion.CappedMove(CAP_FACTOR, CAP_S, LEAD_S)
 
 
-def _motion_s(params: dict) -> float:
-    return float(params["distance_m"]) / VELOCITY_MPS * CAP_FACTOR + CAP_S
+def _nominal_s(params: dict) -> float:
+    return float(params["distance_m"]) / VELOCITY_MPS
 
 
 POLICY = policy.SkillPolicy(
     name="walk",
-    timeout=lambda p: motion.motion_timeout(_motion_s(p)),
+    timeout=lambda p: MOVE.timeout(_nominal_s(p)),
     cost=lambda p: policy.MotionCost(distance_m=p["distance_m"]),
     context_observations=("closed_loop", "walked_m"),
 )
@@ -36,10 +34,9 @@ def body(params: dict) -> SkillOutcome:
     direction = params["direction"]
     distance_m = float(params["distance_m"])
     sx, sy = DIRECTION_VECTORS[direction]
-    target = MoveTarget(distance_m=distance_m, lead_s=LEAD_S)
     velocity = motion.Velocity(sx * VELOCITY_MPS, sy * VELOCITY_MPS, 0.0)
-    outcome = motion.move(velocity, _motion_s(params), target)
-    return replace(outcome, observations={"direction": direction, "distance_m": distance_m, **outcome.observations})
+    obs = {"direction": direction, "distance_m": distance_m}
+    return MOVE.run(velocity, _nominal_s(params), obs, distance_m=distance_m)
 
 
 def main() -> None:

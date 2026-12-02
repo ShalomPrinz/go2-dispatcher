@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from contract import backend
+from contract.faults import STUB_ERR_INJECTED
 from services.robot import client as robot_client
 from services.robot.client import Refused, ServiceUnavailable
 from services.robot.protocol import MoveResult, MoveTarget
@@ -134,3 +135,26 @@ def test_actions_stop_at_the_first_failing_call(session):
     fake, sleeps = session([0, 0])
     o = motion.actions(("StandUp", "BalanceStand"), 3.0)
     assert (o.status, fake.calls, sleeps) == ("ok", ["StandUp", "BalanceStand"], [3.0])
+
+
+def test_injected_error_fails_like_the_first_sdk_call_without_asking(session, monkeypatch):
+    fake, sleeps = session(AssertionError("asked the service"))
+    monkeypatch.setenv("GO2_STUB_FAULT", "error")
+    monkeypatch.setattr(motion.faults, "_faults", motion.faults._SkillFaults())
+    o = motion.move(motion.Velocity(0.3, 0, 0), 2.0, MoveTarget(distance_m=1.0, lead_s=1.1))
+    assert (o.error_code, o.error_message, o.observations, o.timing) == (
+        "sdk_error",
+        f"Move returned {STUB_ERR_INJECTED}",
+        {"duration_s": 0.0, "sdk_ret": STUB_ERR_INJECTED},
+        {},
+    )
+    monkeypatch.setattr(motion.faults, "_faults", motion.faults._SkillFaults())
+    assert motion.actions((), 1.0).status == "ok"  # no calls: nothing to fail, the fault stays unused
+    o = motion.actions(("StandUp", "BalanceStand"), 3.0)
+    assert (o.error_message, o.observations, o.timing, fake.calls, sleeps) == (
+        f"StandUp returned {STUB_ERR_INJECTED}",
+        {"sdk_ret": STUB_ERR_INJECTED},
+        {},
+        [],
+        [1.0],
+    )
