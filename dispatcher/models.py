@@ -132,7 +132,7 @@ class StopMoveResult(Model):
 
     ok: bool
     reason: StopCause
-    stop_path: StopPath | None  # None only when the stop path itself raised (dispatcher/docs/run-log.md)
+    stop_path: StopPath
     duration_ms: float  # the whole stop path, including a failed service stop before the fallback
     kill_to_stop_ms: float | None = None  # from the skill kill to the confirmed or failed stop; None without a kill
     stop_call_ms: float | None = None  # service: StopMove's call time in the service (stop_sent)
