@@ -29,7 +29,7 @@ dir = "skills"
 [robot]
 backend = "stub"                    # "stub" | "real"
 network_interface = ""              # required when backend = "real", e.g. "enp0s31f6"
-yolo_weights = "models/yolov8n.pt"
+yolo_weights = "models/yolo26s.pt"
 
 [stub]
 time_scale = 0.1                    # multiplies every simulated duration

@@ -104,7 +104,7 @@ class SkillsConfig(_Section):
 class RobotConfig(_Section):
     backend: Literal["stub", "real"] = "stub"
     network_interface: StrictStr = ""
-    yolo_weights: Path = Path("models/yolov8n.pt")
+    yolo_weights: Path = Path("models/yolo26s.pt")
 
 
 class FaultConfig(_Section):

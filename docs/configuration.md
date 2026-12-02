@@ -81,7 +81,7 @@ There is no `temperature` key (adding one is an unknown-key error), and `tool_ch
 |---|---|---|---|---|
 | `backend` | `"stub"` \| `"real"` | `"stub"` | | Which backend the skill processes use. |
 | `network_interface` | str | `""` | required (non-blank) when `backend = "real"` | NIC connected to the robot, for example `"enp0s31f6"`. Passed to skills as `GO2_IFACE`. |
-| `yolo_weights` | path | `"models/yolov8n.pt"` | | YOLO weights for `detect_object` on the real backend. Never downloaded automatically. |
+| `yolo_weights` | path | `"models/yolo26s.pt"` | | YOLO weights for `detect_object` on the real backend. Never downloaded automatically. Why this model: [vision.md](../services/vision/docs/vision.md#design-decisions). |
 
 ### `[stub]`
 

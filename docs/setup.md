@@ -71,15 +71,14 @@ The interface is never hardcoded. With `backend = "real"`, a blank `network_inte
 
 ### 3. YOLO weights
 
-`detect_object` never downloads weights. Place the file at the configured path (`robot.yolo_weights`, default `models/yolov8n.pt` relative to the base dir; `models/` is gitignored):
+`detect_object` never downloads weights. Place the file at the configured path (`robot.yolo_weights`, default `models/yolo26s.pt` relative to the base dir; `models/` is gitignored):
 
 ```bash
 mkdir -p models
-uv run python -c "from ultralytics import YOLO; YOLO('yolov8n.pt')"   # downloads to the cwd
-mv yolov8n.pt models/
+curl -L -o models/yolo26s.pt https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt
 ```
 
-If the file is missing, `detect_object` returns the error `weights_missing`.
+`yolo26s` needs ultralytics 8.4.0 or later (the lock file pins it). If the file is missing, `detect_object` returns the error `weights_missing`.
 
 ### Troubleshooting
 
