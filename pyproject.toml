@@ -15,7 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 robot  = ["unitree_sdk2py"]
-vision = ["ultralytics", "opencv-python", "numpy"]
+vision = ["ultralytics>=8.4.0", "opencv-python", "numpy"]
 
 [project.scripts]
 go2 = "dispatcher.transports.cli:main"
