@@ -12,7 +12,7 @@ from services.vision import boxes
 from services.vision.detectors import stub
 
 BOTTLE_HEIGHT_M = 0.25
-H = stub.CAMERA_HEIGHT_PX
+H = boxes.REF_HEIGHT_PX
 
 
 def bottle_at(depth: float, left: float = 0.0) -> WorldObject:
