@@ -8,7 +8,7 @@ from pathlib import Path
 
 from services.robot.protocol import STOP_MOVE
 
-from ..models import RobotState, StateReadError, StopCause, StopMoveResult
+from ..models import RobotState, StopCause, StopMoveResult
 from .control import ControlLink, ServiceLost, error_text
 from .env import ChildEnv
 from .kill import Kill
@@ -88,10 +88,14 @@ class StopPath:
         lose: bool,
     ) -> StopMoveResult:
         """The fresh-process ``stop_move``; with ``lose``, first close the control connection and SIGKILL the
-        service. Never raises: any failure is ``ok=False`` with the error in stderr_tail."""
-        if lose:
-            self._control.close()
-            self._robot.kill()
+        service. Never raises: a failed close or kill is added to service_error and the fallback still runs; a
+        fallback that cannot start is ``ok=False`` with the error in stderr_tail."""
+        if lose:  # each guarded alone so the fallback StopMove is always sent (dispatcher/docs/execution.md)
+            for name, step in (("close", self._control.close), ("kill", self._robot.kill)):
+                try:
+                    step()
+                except Exception as e:  # noqa: BLE001 - the stop path must not raise (docs/safety.md)
+                    service_error = f"{service_error}; {name}: {error_text(e)}"
         try:
             run: UtilityRun | None = run_utility(STOP_MOVE, self._env.for_service(), self._cwd)
         except Exception as e:  # noqa: BLE001 - the stop path must not raise (docs/safety.md)
@@ -117,5 +121,5 @@ class StopPath:
     def _state_after(self) -> RobotState | None:
         try:
             return self._robot.read_state()
-        except StateReadError:
+        except Exception:  # noqa: BLE001 - diagnostic only; the stop path never raises (dispatcher/docs/execution.md)
             return None
