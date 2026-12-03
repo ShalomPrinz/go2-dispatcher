@@ -1,5 +1,5 @@
 """Skill faults of the stub (skills/docs/skills.md): run_skill fires hang, crash or garbage before the body, and
-the motion and detection helpers ask injected_error() for error. The kinds are in contract.faults."""
+the motion and vision helpers ask injected_error() for error. The kinds are in contract.faults."""
 
 from __future__ import annotations
 

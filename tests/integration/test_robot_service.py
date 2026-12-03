@@ -9,7 +9,6 @@ import os
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -21,6 +20,7 @@ from services.backend import stub_state
 from services.robot import protocol
 from services.robot.backends.faults import SDK_ERR_CLIENT_SEND
 from tests.helpers import REPO_ROOT
+from tests.helpers.wait import wait_until
 from tests.integration import robot
 from tests.integration.skill_process import run_module, run_utility, single_response, stub_env
 
@@ -28,15 +28,6 @@ pytestmark = pytest.mark.integration
 
 RESPONSE = TypeAdapter(SkillResponse)
 LONG_WALK = {"direction": "forward", "distance_m": 1.0}  # 4.4 s at time scale 1
-
-
-def until(check, wait_s: float = 5.0) -> bool:
-    deadline = time.monotonic() + wait_s
-    while not check():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.02)
-    return True
 
 
 def command(tmp_path: Path):
@@ -80,11 +71,11 @@ def test_killed_skill_stops_the_robot(tmp_path):
     with robot.running(stub_env(tmp_path, GO2_STUB_TIME_SCALE="1")) as svc:
         walk = start_skill("walk", LONG_WALK, svc.arm())
         try:
-            assert until(lambda: command(tmp_path) is not None)
+            assert wait_until(lambda: command(tmp_path) is not None, 5.0, 0.02)
         finally:
             walk.kill()
             walk.communicate()
-        assert until(lambda: command(tmp_path) is None, 1.0)
+        assert wait_until(lambda: command(tmp_path) is None, 1.0, 0.02)
         assert svc.proc.poll() is None
 
 
@@ -138,7 +129,7 @@ def test_service_hang_stops_the_whole_service(tmp_path):
     with robot.running(stub_env(tmp_path, GO2_STUB_TIME_SCALE="1")) as svc:
         walk = start_skill("walk", LONG_WALK, svc.arm(fault="service_hang"))
         try:
-            stopped = until(lambda: Path(f"/proc/{svc.proc.pid}/stat").read_text().split()[2] == "T")
+            stopped = wait_until(lambda: Path(f"/proc/{svc.proc.pid}/stat").read_text().split()[2] == "T", 5.0, 0.02)
         finally:
             walk.kill()
             walk.communicate()

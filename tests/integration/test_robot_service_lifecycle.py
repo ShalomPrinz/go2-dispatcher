@@ -17,6 +17,7 @@ from dispatcher.execution.state_stream import STREAM_PERIOD_S
 from dispatcher.models import RobotServiceError
 from dispatcher.tests.helpers import make_config
 from tests.helpers import REPO_ROOT
+from tests.helpers.wait import wait_until
 from tests.integration import robot
 
 pytestmark = pytest.mark.integration
@@ -74,9 +75,7 @@ def test_state_stream_writes_samples(executor, tmp_path):
         links = [r["link"] for r in records if "link" in r]
         return len(samples) >= 2 and links[-1] == "up"
 
-    deadline = time.monotonic() + 30.0
-    while not settled() and time.monotonic() < deadline:
-        time.sleep(STREAM_PERIOD_S)
+    wait_until(settled, 30.0, STREAM_PERIOD_S)
     stream.close()
     records = read_records(path)
     assert records[0]["type"] == "stream_start"

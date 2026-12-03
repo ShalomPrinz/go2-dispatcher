@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from multiprocessing import Pipe
 from multiprocessing.connection import Listener
 
 import pytest
@@ -109,3 +110,35 @@ def test_parse_reply_rejects_a_found_result_without_an_angle(result):
 def test_parse_reply_rejects_an_old_or_mismatched_reply(reply):
     with pytest.raises(VisionUnavailable, match="malformed reply"):
         protocol.parse_reply(reply, ["chair"])
+
+
+def serve_raw(body: bytes) -> tuple[dict | None, FakeDetector]:
+    """Send ``body`` to ``handle`` over a pipe; the decoded reply, or None when the service closed without one."""
+    detector = FakeDetector()
+    near, far = Pipe()
+    near.send_bytes(body)
+    with near, far:
+        service.handle(far, detector)
+        far.close()
+        try:
+            return wire.decode(near.recv_bytes()), detector
+        except EOFError:
+            return None, detector
+
+
+@pytest.mark.parametrize(
+    "request_body",
+    [{"targets": []}, {"targets": "chair"}, {"targets": ["chair", 3]}, {"targets": [None]}, {}],
+)
+def test_malformed_request_is_a_detector_error_and_never_reaches_the_detector(request_body):
+    reply, detector = serve_raw(wire.encode(request_body))
+    assert reply is not None
+    assert reply["error"]["code"] == str(ErrorCode.DETECTOR_ERROR)
+    assert detector.calls == []
+
+
+@pytest.mark.parametrize("body", [b"{not json", b"[]", b"\xff"])
+def test_undecodable_body_gets_no_reply(body):
+    reply, detector = serve_raw(body)
+    assert reply is None  # the service closes the connection without answering
+    assert detector.calls == []

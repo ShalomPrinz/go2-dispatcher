@@ -17,7 +17,6 @@ from . import operator_messages
 from .config import Config
 from .context import ContextInput, Feedback, build_user_message, schema_retry_message
 from .execution import SkillExecutor
-from .execution.process import STDERR_TAIL_CHARS
 from .llm.client import LLMInterrupted, LLMResult, LLMUnavailable, PlannerClient
 from .models import (
     KILLED_OUTCOMES,
@@ -474,17 +473,7 @@ class Dispatcher:
                 self.executor.kill_current(StopCause.SHUTDOWN)
             except Exception:  # noqa: BLE001
                 pass
-            t0 = self.clock()
-            try:
-                smr = self.executor.stop_move(StopCause.INTERNAL_ERROR)
-            except Exception as se:  # noqa: BLE001 - Executor.stop_move never raises; fakes might
-                smr = StopMoveResult(
-                    ok=False,
-                    reason=StopCause.INTERNAL_ERROR,
-                    stop_path=None,
-                    duration_ms=(self.clock() - t0) * 1000.0,
-                    stderr_tail=f"{type(se).__name__}: {se}"[-STDERR_TAIL_CHARS:],
-                )
+            smr = self.executor.stop_move(StopCause.INTERNAL_ERROR)  # never raises
         finally:
             # also runs if a BaseException (e.g. KeyboardInterrupt) arrives above; it then propagates
             outcome = self._end(t, _Ending("INTERNAL_ERROR", stop_move=smr, exception_type=type(e).__name__))

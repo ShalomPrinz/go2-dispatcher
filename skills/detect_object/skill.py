@@ -10,8 +10,8 @@ from contract.runtime import SkillOutcome, ms_since
 from contract.schema import ErrorCode
 from contract.vision import COCO_CLASSES
 from services.vision import client, protocol
-from services.vision.protocol import CameraUnavailable, DetectorError
-from skills.runtime import faults, runner
+from services.vision.protocol import DetectorError
+from skills.runtime import runner, vision
 from skills.runtime.motion import PROCESS_OVERHEAD_S
 
 SUGGESTIONS_N = 3
@@ -51,9 +51,7 @@ def body(params: dict) -> SkillOutcome:
     t = time.monotonic()
     try:
         with conn:
-            if faults.injected_error():
-                raise CameraUnavailable("injected camera fault")
-            found = client.detect(conn, target, REPLY_WAIT_S)
+            found = vision.detect(conn, target, REPLY_WAIT_S)
     except DetectorError as e:
         timing["exec_ms"] = ms_since(t)
         return SkillOutcome.error(e.code, protocol.error_message(e), observations=obs, timing=timing)

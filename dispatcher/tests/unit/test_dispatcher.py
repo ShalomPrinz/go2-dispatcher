@@ -13,7 +13,6 @@ import pytest
 from dispatcher import operator_messages, prompts
 from dispatcher.context import build_prompt_surface
 from dispatcher.dispatcher import Dispatcher
-from dispatcher.execution.process import STDERR_TAIL_CHARS
 from dispatcher.llm.client import InfraRetry, LLMInterrupted, LLMUnavailable
 from dispatcher.models import (
     BusyError,
@@ -506,15 +505,15 @@ def test_internal_error_then_next_task(tmp_path, registry):
     assert r.run("next").outcome == "DONE"
 
 
-def test_internal_error_stop_move_and_kill_raise_task_end_still_written(tmp_path, registry):
+def test_internal_error_kill_raises_stop_move_fails_task_end_still_written(tmp_path, registry):
     class RaisingExecutor(FakeExecutor):
         def kill_current(self, cause):
             super().kill_current(cause)
             raise OSError("kill failed")
 
-        def stop_move(self, reason):
+        def stop_move(self, reason):  # never raises: a failed fallback carries its error in stderr_tail
             self.stop_moves.append(reason)
-            raise RuntimeError("stop_move exploded")
+            return stop_move_result(reason, ok=False).model_copy(update={"stderr_tail": "stop_move exploded"})
 
     ex = RaisingExecutor([RuntimeError("boom")])
     r = Rig(tmp_path, registry, [plan(walk()), done()], executor=ex)
@@ -540,21 +539,6 @@ def test_log_folder_from_provider_and_backend(tmp_path, registry):
     (row,) = [json.loads(line) for line in (folder / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     assert row["provider"] == "openrouter" and row["backend"] == "stub" and row["thinking"] is None
     assert records(o, "task_start")[0]["config"]["llm"]["provider"] == "openrouter"
-
-
-def test_internal_error_stop_move_stderr_tail_is_cut(tmp_path, registry):
-    class RaisingExecutor(FakeExecutor):
-        def stop_move(self, reason):
-            self.stop_moves.append(reason)
-            raise RuntimeError("x" * (STDERR_TAIL_CHARS * 2))
-
-    ex = RaisingExecutor([RuntimeError("boom")])
-    r = Rig(tmp_path, registry, [plan(walk()), done()], executor=ex)
-    o = r.run()
-    assert o.outcome == "INTERNAL_ERROR"
-    (sm,) = records(o, "stop_move")
-    assert len(sm["stderr_tail"]) == STDERR_TAIL_CHARS
-    assert sm["stderr_tail"].endswith("x")
 
 
 class _TaskEndFails(RunLog):

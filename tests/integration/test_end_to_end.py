@@ -24,6 +24,7 @@ from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR, ScriptedPlanner, make_c
 from services.backend import stub_state
 from services.robot.client import RobotClient
 from services.robot.protocol import StopSent
+from tests.helpers.wait import wait_until
 from tests.integration.alt_skills import SKILLS_DIR as ALT_SKILLS_DIR
 
 pytestmark = pytest.mark.integration
@@ -171,9 +172,7 @@ def _kill_service(d):
     pid = _service(d).pid
     assert pid is not None
     os.kill(pid, signal.SIGKILL)
-    deadline = time.monotonic() + STOP_WITHIN_S
-    while _service(d).pid is not None and time.monotonic() < deadline:
-        time.sleep(0.01)
+    wait_until(lambda: _service(d).pid is None, STOP_WITHIN_S, 0.01)
 
 
 def crash_faults(*steps):

@@ -146,6 +146,29 @@ def test_the_fallback_never_raises(monkeypatch):
     assert (smr.ok, smr.exit_code, smr.stderr_tail) == (False, None, "OSError: cannot spawn")
 
 
+class BrokenLink(FakeLink):
+    def close(self) -> None:
+        raise OSError("bad fd")
+
+
+class BrokenRobot(FakeRobot):
+    def read_state(self) -> RobotState:
+        raise RuntimeError("Refused")
+
+
+def test_a_failing_close_or_state_read_never_stops_the_stop(fallback_runs):
+    """close() and a state read raising anything are absorbed; the fallback StopMove still runs."""
+    link = BrokenLink(lost=TIMEOUT)
+    smr = _path(link).stop(StopCause.INTERNAL_ERROR)
+    assert (smr.ok, smr.service_lost, fallback_runs) == (True, True, ["stop_move"])
+    assert smr.service_error == f"{TIMEOUT}; close: OSError: bad fd" and link.calls == ["stop", "kill_service"]
+    served = FakeLink(sent=StopSent(ret=0, stop_call_ms=1.0))
+    robot = cast(RobotSupervisor, BrokenRobot(served.calls))
+    path = stop_path.StopPath(cast(ControlLink, served), robot, cast(ChildEnv, FakeEnv()), Path("."))
+    smr = path.stop(StopCause.OPERATOR)
+    assert (smr.ok, smr.stop_path, smr.state_after) == (True, "service", None)
+
+
 def test_a_dead_service_is_a_lost_link(tmp_path):
     """ControlLink turns every failure of the connection into ServiceLost; it never starts the service."""
     robot = RobotSupervisor(tmp_path, tmp_path / "robot.log", str(tmp_path / "robot.sock"), dict)

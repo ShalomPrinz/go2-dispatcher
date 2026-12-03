@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import math
 import threading
-import time
 from typing import cast
 
 import pytest
@@ -22,17 +21,9 @@ from services.robot.backends import sim as sim_backend
 from services.robot.backends.faults import SDK_ERR_API_TIMEOUT, SDK_ERR_CLIENT_SEND, FaultFileArm, FaultySportClient
 from services.robot.state_store import StateStore
 from tests.helpers.fake_clock import Clock
+from tests.helpers.wait import wait_until
 
 WALK_MPS = 0.3  # a walking speed for the move primitive
-
-
-def until(check, wait_s: float = 5.0) -> bool:
-    deadline = time.monotonic() + wait_s
-    while not check():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.01)
-    return True
 
 
 @pytest.fixture
@@ -243,7 +234,7 @@ def test_a_re_arm_ends_the_old_lease_clean_and_never_fires_the_new_fault_on_it(s
     write_fault(state, "stop_error")
     m.arm("t1", 10.0)
     job = m.submit(conn, "t1", m.move(WALK_MPS, 0.0, 0.0, 60.0, None))
-    assert until(lambda: stub_state.read_state(state).command is not None)
+    assert wait_until(lambda: stub_state.read_state(state).command is not None, timeout=5.0, interval=0.01)
     write_fault(state, "rejected")
     m.arm("t2", 10.0)
     assert job.done.wait(5) and job.reply is not None and job.reply["error"]["code"] == protocol.ERR_ABORTED

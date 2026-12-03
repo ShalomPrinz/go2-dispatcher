@@ -51,14 +51,14 @@ def run_move(vx: float, vy: float, vyaw: float, duration_s: float, target=None, 
 
 def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
     params, d = {"distance_m": 2.4}, 2.4
-    target = MoveTarget(distance_m=d, lead_s=walk.LEAD_S)
+    target, cap_s = MoveTarget(distance_m=d, lead_s=walk.LEAD_S), walk.MOVE.cap(walk._nominal_s(params))
     tick_m = protocol.CMD_PERIOD_S * walk.VELOCITY_MPS
-    run_move(walk.VELOCITY_MPS, 0.0, 0.0, walk._motion_s(params), target, publish=False)  # no position: open loop
+    run_move(walk.VELOCITY_MPS, 0.0, 0.0, cap_s, target, publish=False)  # no position: open loop
     pose = stub_state.read_state(state).pose
     assert (pose.x, pose.y, pose.yaw) == pytest.approx((d, 0.0, 0.0))
     stub_state.reset("standing", state)
-    reply = run_move(walk.VELOCITY_MPS, 0.0, 0.0, walk._motion_s(params), target, publish=True)
-    assert reply["duration_s"] < walk._motion_s(params)  # stopped on the measured distance, before the cap
+    reply = run_move(walk.VELOCITY_MPS, 0.0, 0.0, cap_s, target, publish=True)
+    assert reply["duration_s"] < cap_s  # stopped on the measured distance, before the cap
     assert (
         d - service.DISTANCE_STOP_MARGIN_M
         <= reply["measured"]["distance_m"]
@@ -68,11 +68,11 @@ def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
 
 def test_stub_turn_covers_its_angle_open_and_closed_loop(state):
     params, yaw = {"angle_deg": 90.0}, math.radians(90.0)
-    target = MoveTarget(yaw_rad=yaw, lead_s=turn.LEAD_S)
+    target, cap_s = MoveTarget(yaw_rad=yaw, lead_s=turn.LEAD_S), turn.MOVE.cap(turn._nominal_s(params))
     tick_rad = protocol.CMD_PERIOD_S * turn.YAW_RATE_RPS
-    run_move(0.0, 0.0, turn.YAW_RATE_RPS, turn._motion_s(params), target, publish=False)  # no yaw: open loop
+    run_move(0.0, 0.0, turn.YAW_RATE_RPS, cap_s, target, publish=False)  # no yaw: open loop
     assert stub_state.read_state(state).pose.yaw == pytest.approx(yaw, abs=tick_rad / 2)  # whole periods
     stub_state.reset("standing", state)
-    reply = run_move(0.0, 0.0, turn.YAW_RATE_RPS, turn._motion_s(params), target, publish=True)
-    assert reply["duration_s"] < turn._motion_s(params)  # stopped on the measured yaw, before the cap
+    reply = run_move(0.0, 0.0, turn.YAW_RATE_RPS, cap_s, target, publish=True)
+    assert reply["duration_s"] < cap_s  # stopped on the measured yaw, before the cap
     assert yaw - service.YAW_STOP_MARGIN_RAD <= reply["measured"]["yaw_rad"] < yaw + tick_rad

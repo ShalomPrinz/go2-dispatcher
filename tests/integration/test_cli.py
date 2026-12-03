@@ -8,7 +8,6 @@ import re
 import signal
 import subprocess
 import sys
-import time
 
 import pytest
 
@@ -16,6 +15,7 @@ from dispatcher.registry import Registry
 from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR
 from services.backend import stub_state
 from tests.helpers import REPO_ROOT
+from tests.helpers.wait import wait_until
 
 pytestmark = pytest.mark.integration
 
@@ -132,10 +132,14 @@ def test_second_run_is_locked_out_then_sigint_stops(cfg_path):
         text=True,
     )
     try:
-        deadline = time.monotonic() + WAIT_LOCK_S
-        while not any(log_dir.glob("*.jsonl")) and time.monotonic() < deadline:
+
+        def first_run_started() -> bool:
+            if any(log_dir.glob("*.jsonl")):
+                return True
             assert first.poll() is None, first.communicate()
-            time.sleep(0.05)
+            return False
+
+        wait_until(first_run_started, WAIT_LOCK_S, 0.05)
         assert any(log_dir.glob("*.jsonl")), "first run never started"
 
         second = cli(cfg_path, "run", "turn left", script=[PLAN_TURN, DONE])

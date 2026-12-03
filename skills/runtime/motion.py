@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 from contract import backend
@@ -37,6 +38,36 @@ def motion_timeout(motion_s: float) -> float:
     return MOTION_BASE_S + MOTION_FACTOR * motion_s
 
 
+@dataclass(frozen=True)
+class CappedMove:
+    """A ``move`` toward a target, capped at nominal seconds x ``cap_factor`` + ``cap_s``; ``lead_s`` is the
+    target's open-loop start-ramp time (skills/docs/skills.md)."""
+
+    cap_factor: float
+    cap_s: float
+    lead_s: float
+
+    def cap(self, nominal_s: float) -> float:
+        return nominal_s * self.cap_factor + self.cap_s
+
+    def timeout(self, nominal_s: float) -> float:
+        return motion_timeout(self.cap(nominal_s))
+
+    def run(
+        self,
+        velocity: Velocity,
+        nominal_s: float,
+        observations: dict,
+        *,
+        yaw_rad: float | None = None,
+        distance_m: float | None = None,
+    ) -> SkillOutcome:
+        """``move`` to the target given by ``yaw_rad`` or ``distance_m``; ``observations`` go before move's own."""
+        target = MoveTarget(lead_s=self.lead_s, yaw_rad=yaw_rad, distance_m=distance_m)
+        outcome = move(velocity, self.cap(nominal_s), target)
+        return replace(outcome, observations={**observations, **outcome.observations})
+
+
 def _refused(e: Refused | ServiceUnavailable, obs: dict, timing: dict) -> SkillOutcome:
     robot_client.session.drop()
     if isinstance(e, ServiceUnavailable):
@@ -58,6 +89,14 @@ def _measured(target: MoveTarget | None, result: protocol.MoveResult) -> dict:
     return {"closed_loop": d is not None, "walked_m": None if d is None else round(d, 2)}
 
 
+def _move_failed(result: protocol.MoveResult, measured: dict, timing: dict) -> SkillOutcome:
+    msg = f"Move returned {result.move_ret}"
+    if result.stop_ret != 0:
+        msg += f"; StopMove returned {result.stop_ret}"
+    obs = {"duration_s": result.duration_s, "sdk_ret": result.move_ret, **measured}
+    return SkillOutcome.error(ErrorCode.SDK_ERROR, msg, observations=obs, timing=timing)
+
+
 def move(velocity: Velocity, duration_s: float, target: MoveTarget | None = None) -> SkillOutcome:
     """Ask the robot service to command ``velocity`` for ``duration_s`` at its CMD_PERIOD_S, then StopMove; with
     ``target``, the service stops once it is reached and ``duration_s`` is the cap.
@@ -66,10 +105,7 @@ def move(velocity: Velocity, duration_s: float, target: MoveTarget | None = None
     StopMove's) and, with a target, ``closed_loop`` (False if the service fell back to open loop) and the measured
     change at the stop, None after a fallback: ``turned_deg`` (yaw, unsigned degrees) or ``walked_m`` (metres)."""
     if faults.injected_error():
-        obs = {"duration_s": 0.0, "sdk_ret": STUB_ERR_INJECTED}
-        return SkillOutcome.error(
-            ErrorCode.SDK_ERROR, f"Move returned {STUB_ERR_INJECTED}", observations=obs, timing={}
-        )
+        return _move_failed(protocol.MoveResult(0.0, STUB_ERR_INJECTED, 0), {}, timing={})
     t = time.monotonic()
     try:
         client = robot_client.session.client()
@@ -79,17 +115,19 @@ def move(velocity: Velocity, duration_s: float, target: MoveTarget | None = None
     timing = {"exec_ms": ms_since(t)}
     measured = _measured(target, result)
     if result.move_ret != 0:
-        msg = f"Move returned {result.move_ret}"
-        if result.stop_ret != 0:
-            msg += f"; StopMove returned {result.stop_ret}"
-        obs = {"duration_s": result.duration_s, "sdk_ret": result.move_ret, **measured}
-        return SkillOutcome.error(ErrorCode.SDK_ERROR, msg, observations=obs, timing=timing)
+        return _move_failed(result, measured, timing)
     obs = {"duration_s": result.duration_s, "sdk_ret": result.stop_ret, **measured}
     if result.stop_ret != 0:
         return SkillOutcome.error(
             ErrorCode.SDK_ERROR, f"StopMove returned {result.stop_ret}", observations=obs, timing=timing
         )
     return SkillOutcome.ok(observations=obs, timing=timing)
+
+
+def _call_failed(call: str, ret: int, timing: dict) -> SkillOutcome:
+    return SkillOutcome.error(
+        ErrorCode.SDK_ERROR, f"{call} returned {ret}", observations={"sdk_ret": ret}, timing=timing
+    )
 
 
 def single_action(call: str, settle_s: float) -> SkillOutcome:
@@ -101,11 +139,8 @@ def single_action(call: str, settle_s: float) -> SkillOutcome:
 def actions(calls: Sequence[str], settle_s: float) -> SkillOutcome:
     """Run ``calls`` (each one of protocol.ACTIONS) in order; the first non-zero code ends the sequence as
     ``sdk_error`` naming that call. On success wait ``settle_s`` once, after the last call."""
-    if faults.injected_error():
-        obs = {"sdk_ret": STUB_ERR_INJECTED}
-        return SkillOutcome.error(
-            ErrorCode.SDK_ERROR, f"{calls[0]} returned {STUB_ERR_INJECTED}", observations=obs, timing={}
-        )
+    if calls and faults.injected_error():  # the first call fails; no calls, nothing to fail
+        return _call_failed(calls[0], STUB_ERR_INJECTED, timing={})
     t = time.monotonic()
     ret = 0
     for call in calls:
@@ -114,8 +149,6 @@ def actions(calls: Sequence[str], settle_s: float) -> SkillOutcome:
         except (Refused, ServiceUnavailable) as e:
             return _refused(e, {}, {"exec_ms": ms_since(t)})
         if ret != 0:
-            obs = {"sdk_ret": ret}
-            timing = {"exec_ms": ms_since(t)}
-            return SkillOutcome.error(ErrorCode.SDK_ERROR, f"{call} returned {ret}", observations=obs, timing=timing)
+            return _call_failed(call, ret, {"exec_ms": ms_since(t)})
     backend.sleep(settle_s)
     return SkillOutcome.ok(observations={"sdk_ret": ret}, timing={"exec_ms": ms_since(t)})
