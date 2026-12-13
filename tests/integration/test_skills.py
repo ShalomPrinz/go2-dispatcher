@@ -100,9 +100,9 @@ def modules(package):
     # every module below the package, except its tests and the __main__ files that run a skill
     found = []
     for m in pkgutil.iter_modules(importlib.import_module(package).__path__):
-        if m.name in ("tests", "__main__"):
-            continue
         name = f"{package}.{m.name}"
+        if m.name in ("tests", "__main__") or name == "skills.openclaw":  # the catalog generator, not a skill process
+            continue
         found.append(name)
         if m.ispkg:
             found += modules(name)

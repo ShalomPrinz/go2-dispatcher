@@ -8,7 +8,7 @@ New to the project? Read [project](project.md), then [architecture](architecture
 
 Each document owns one topic. Other documents link to the owner instead of repeating it.
 
-Docs live in eleven folders: shared documents that cover the whole system in `docs/` (this folder), contract documents in `contract/docs/`, dispatcher documents in `dispatcher/docs/`, the shared backend document in `services/backend/docs/`, robot documents in `services/robot/docs/`, vision documents in `services/vision/docs/`, skill documents in `skills/docs/`, the test-infrastructure document in `tests/docs/`, the demo video document in `tools/demo_video/`, the Claude Code hooks document in `.claude/hooks/`, and the Claude Code scripts document in `.claude/scripts/`.
+Docs live in twelve folders: shared documents that cover the whole system in `docs/` (this folder), contract documents in `contract/docs/`, dispatcher documents in `dispatcher/docs/`, the shared backend document in `services/backend/docs/`, robot documents in `services/robot/docs/`, vision documents in `services/vision/docs/`, skill documents in `skills/docs/` and `skills/openclaw/docs/`, the test-infrastructure document in `tests/docs/`, the demo video document in `tools/demo_video/`, the Claude Code hooks document in `.claude/hooks/`, and the Claude Code scripts document in `.claude/scripts/`.
 
 ### Shared (`docs/`)
 
@@ -76,6 +76,7 @@ The `skills` package: the skill runtime and the skills.
 | Document | Owns |
 |---|---|
 | [skills.md](../skills/docs/skills.md) | The skills package: the skill runtime (`skills/runtime/`), one folder per skill, catalog generation and registry hash, the skills, how to add a skill and run one by hand. |
+| [openclaw.md](../skills/openclaw/docs/openclaw.md) | The OpenClaw catalog generator (`skills/openclaw/`): the generated catalog, its direct runtime's interface and the written-in values. |
 
 ### Analysis (`analysis/docs/`)
 
