@@ -57,7 +57,8 @@ Package commands (golden files, fault injection, opt-in tests) live in the folde
   - `contract-dev`: anything under `contract/` or owned by `contract/docs/`.
   - `robot-dev`: anything under `services/robot/` or `services/backend/`, or owned by `services/robot/docs/` or `services/backend/docs/`.
   - `vision-dev`: anything under `services/vision/` or owned by `services/vision/docs/`.
-  - `skills-dev`: anything under `skills/` or owned by `skills/docs/`.
+  - `skills-dev`: anything under `skills/` or owned by `skills/docs/`, except `skills/openclaw/`.
+  - `openclaw-dev`: anything under `skills/openclaw/` (the OpenClaw catalog generator, direct runtime, open-loop texts, their tests and doc).
   - `runs-analyzer`: anything under `analysis/` or owned by `analysis/docs/` (the run-log format stays with `dispatcher/docs/run-log.md`).
   - `tests-dev`: test infrastructure only (pytest plugin, helpers, markers, golden mechanism, coverage, CI) and `tests/docs/testing.md`. Tests of package behaviour go with the package agent.
   - `video-editor`: anything under `tools/demo_video/` (demo video scripts and their docs).

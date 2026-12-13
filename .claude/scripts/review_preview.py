@@ -13,7 +13,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from ownership import load_map, owners  # noqa: E402
+from ownership import load_exclusive, load_map, owners  # noqa: E402
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 UNTRACKED_LINES = 60  # per untracked file shown (tunable)
@@ -186,14 +186,20 @@ def owning_docs(root: Path, rel: str, docs: list[str], texts: dict[str, str]) ->
     return found
 
 
-def ownership(root: Path, paths: list[str], scopes: dict[str, tuple[str, ...]], packages: tuple[str, ...]) -> list[str]:
+def ownership(
+    root: Path,
+    paths: list[str],
+    scopes: dict[str, tuple[str, ...]],
+    packages: tuple[str, ...],
+    exclusive: tuple[str, ...] = (),
+) -> list[str]:
     docs = doc_index(root)
     texts = {d: read(root, d) or "" for d in docs}
     out = ["| Path | Agent | Owning docs |", "|---|---|---|"]
     flags = []
     for rel in paths:
         found = owning_docs(root, rel, docs, texts)
-        out.append(f"| `{rel}` | {owners(scopes, rel)} | {', '.join(found) or '-'} |")
+        out.append(f"| `{rel}` | {owners(scopes, rel, exclusive)} | {', '.join(found) or '-'} |")
         in_package = any(rel.startswith(p) for p in packages) and "/tests/" not in rel and not rel.endswith(".md")
         if in_package and not set(found) & set(paths):
             flags.append(f"- `{rel}`: package code changed with no owning doc in the diff.")
@@ -319,7 +325,9 @@ def main() -> None:
     out += section("Change set", change_set(root, untracked))
     loaded = load_map(root / ".claude" / "ownership.json")
     scopes, packages = loaded if loaded else ({}, ())
-    out += section("Ownership", ownership(root, paths, scopes, packages))
+    out += section(
+        "Ownership", ownership(root, paths, scopes, packages, load_exclusive(root / ".claude" / "ownership.json"))
+    )
     out += section("Stale references", stale_references(diffs))
     out += section("Changed values", changed_values(diffs))
     out += section("Contract surfaces", contract_surfaces(paths))

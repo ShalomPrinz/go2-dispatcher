@@ -24,6 +24,14 @@ def load_map(path: Path = MAP) -> tuple[Scopes, tuple[str, ...]] | None:
     return {a: tuple(ps) for a, ps in agents.items()}, tuple(packages)
 
 
+def load_exclusive(path: Path = MAP) -> tuple[str, ...]:
+    """Folders carved out of an enclosing agent's scope (`exclusive`); empty when the key or map is missing."""
+    try:
+        return tuple(json.loads(path.read_text()).get("exclusive", ()))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return ()
+
+
 def covers(prefixes: tuple[str, ...], rel: str) -> bool:
     """`rel` matches a prefix: a trailing `/` is a folder, `**/name` that file name at any depth, else one file."""
     return any(
@@ -32,6 +40,16 @@ def covers(prefixes: tuple[str, ...], rel: str) -> bool:
     )
 
 
-def owners(scopes: Scopes, rel: str) -> str:
+def writers(scopes: Scopes, rel: str, exclusive: tuple[str, ...] = ()) -> list[str]:
+    """Agents that may write `rel`; in an `exclusive` folder only those listing a path inside it (most specific)."""
+    inside = [f for f in exclusive if rel.startswith(f)]
+    return [
+        a
+        for a, prefixes in scopes.items()
+        if covers(prefixes, rel) and all(any(p.startswith(f) for p in prefixes) for f in inside)
+    ]
+
+
+def owners(scopes: Scopes, rel: str, exclusive: tuple[str, ...] = ()) -> str:
     """The agents whose scope covers `rel`, or the main session if none does."""
-    return ", ".join(a for a, prefixes in scopes.items() if covers(prefixes, rel)) or "the main session"
+    return ", ".join(writers(scopes, rel, exclusive)) or "the main session"

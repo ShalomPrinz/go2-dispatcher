@@ -10,7 +10,7 @@ import hooklib
 
 # The shared map loader sits next to the map (.claude/ownership.py), so a worktree uses its own copy.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from ownership import covers, load_map, owners  # noqa: E402
+from ownership import covers, load_exclusive, load_map, owners, writers  # noqa: E402
 
 
 def main() -> None:
@@ -21,9 +21,10 @@ def main() -> None:
         return
     scopes, packages = ownership
     rel = found[1]
+    exclusive = load_exclusive()
     agent = hooklib.agent_type()
     if agent in scopes:
-        if covers(scopes[agent], rel):
+        if agent in writers(scopes, rel, exclusive):
             return
         why = f"outside the {agent} scope (.claude/agents/{agent}.md)"
     elif covers(packages, rel):
@@ -32,7 +33,8 @@ def main() -> None:
         return
     who = agent or "The main session"
     reason = (
-        f"{who} may not write {rel}: {why}. In scope of: {owners(scopes, rel)}; delegate or report the change instead."
+        f"{who} may not write {rel}: {why}. In scope of: {owners(scopes, rel, exclusive)}; "
+        "delegate or report the change instead."
     )
     print(
         json.dumps(

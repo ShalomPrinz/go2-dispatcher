@@ -109,6 +109,24 @@ def test_scope_project_agent_allowed_in_scope_and_denied_outside(repo: Path, tmp
         assert decision("scope.py", write(rel, repo, "dispatcher-dev"), tmpdir_env) != "allow"
 
 
+def test_scope_nested_folder_goes_to_the_more_specific_owner(repo: Path, tmpdir_env: Path) -> None:
+    exclusive = ownership.load_exclusive()
+    assert ownership.owners(OWNERSHIP[0], "skills/openclaw/generate.py", exclusive) == "openclaw-dev"  # type: ignore[index]
+    assert ownership.owners(OWNERSHIP[0], "skills/walk/walk.py", exclusive) == "skills-dev"  # type: ignore[index]
+    assert decision("scope.py", write("skills/openclaw/generate.py", repo, "openclaw-dev"), tmpdir_env) == "allow"
+    for agent in ("skills-dev", "tests-dev"):
+        reason = decision("scope.py", write("skills/openclaw/generate.py", repo, agent), tmpdir_env)
+        assert "outside the" in reason and "In scope of: openclaw-dev" in reason
+    assert decision("scope.py", write("skills/walk/walk.py", repo, "openclaw-dev"), tmpdir_env) != "allow"
+    assert decision("scope.py", write("skills/walk/walk.py", repo, "skills-dev"), tmpdir_env) == "allow"
+    # shared and nested-by-design entries are unchanged
+    for agent in ("skills-dev", "tests-dev"):
+        assert decision("scope.py", write("skills/tests/test_x.py", repo, agent), tmpdir_env) == "allow"
+    shared = ownership.owners(OWNERSHIP[0], "tests/integration/test_x.py", exclusive)  # type: ignore[index]
+    assert {"dispatcher-dev", "skills-dev", "robot-dev", "tests-dev"} <= set(shared.split(", "))
+    assert "openclaw-dev" not in shared
+
+
 def test_scope_reviewer_denied_everything(repo: Path, tmpdir_env: Path) -> None:
     for rel in ("README.md", "docs/roadmap.md", "tests/test_x.py", ".claude/hooks/x.py"):
         assert "outside the reviewer scope" in decision("scope.py", write(rel, repo, "reviewer"), tmpdir_env)
@@ -200,8 +218,9 @@ def test_ownership_paths_exist_in_the_repo() -> None:
     """Every map path exists, except `**/name` patterns (files that may not exist yet)."""
     assert OWNERSHIP is not None, "ownership.json missing or malformed"
     scopes, packages = OWNERSHIP
+    planned = {"skills/openclaw/"}  # agent set up before its folder; drop once the folder exists
     for p in {p for ps in scopes.values() for p in ps} | set(packages) | set(MAIN_ONLY):
-        assert p.startswith("**/") or (ROOT / p).exists(), p
+        assert p.startswith("**/") or p in planned or (ROOT / p).exists(), p
 
 
 def test_ownership_agents_have_agent_files() -> None:
