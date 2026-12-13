@@ -48,7 +48,6 @@ Not scheduled.
 | How subjective trust and interaction quality are measured (questionnaire or other instrument). Dispatcher load is computed from the run log ([run-log.md](../dispatcher/docs/run-log.md#computing-the-study-metrics)). | Not designed | Experiment design with the advisor |
 | How are skill granularity and planning horizon crossed in the experiment? | — | Experiment design with the advisor |
 | Does the OpenClaw baseline run under one granularity condition or all of them? | — | Experiment design (task set) |
-| Approve the [OpenClaw skills proposal](project.md#running-the-skills-on-openclaw-proposal), including its split of each skill module so the generated catalog imports nothing of `contract` or `services`. | Proposal only; nothing built | User |
 | `max_llm_calls` per horizon condition. At horizon 1 long tasks may hit the cap, so `CALL_BUDGET_EXHAUSTED` rates partly reflect the cap. | One value for all conditions, logged per task | Experiment design |
 | Final wording of the system text, notices and operator messages. It must be identical across conditions, because directive text steers behaviour. | Current texts in `prompts.py` (system text, notices) and `operator_messages.py` (operator messages) ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)) | Freeze before experiments |
 | Is the horizon-rejection rate acceptable, or should long plans be handled differently? | Rejected, never truncated; rate logged ([llm.md](../dispatcher/docs/llm.md)) | Inspect the rate of `plan_invalid` with `rejection_kind == "horizon"` from runs |
@@ -74,10 +73,11 @@ The gate for experiments with participants, collected from the sections above. E
 
 1. Resolve the [pending human work](#pending-human-work) below (live API check, robot checklist, Python pin, Telegram test, odometry source and accuracy).
 2. Implement the [v2 plan](#v2-plan).
-3. Build the medium and composite skill tiers ([future ideas](#future-ideas)).
-4. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
-5. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
-6. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
+3. Build the OpenClaw baseline catalog: the skill module split, the generator and direct runtime in `skills/openclaw/`, and its tests ([project.md](project.md#running-the-skills-on-openclaw-proposal)).
+4. Build the medium and composite skill tiers ([future ideas](#future-ideas)).
+5. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
+6. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
+7. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
 
 ## Pending human work
 
