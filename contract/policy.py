@@ -1,10 +1,12 @@
-"""Per-skill dispatcher policy: SkillPolicy and MotionCost, read by the dispatcher from each
-skill module's ``POLICY`` (contract/docs/contract.md). Standard library only."""
+"""Per-skill dispatcher policy: SkillPolicy and MotionCost, read by the dispatcher from ``POLICY`` in each
+skill's settings module (contract/docs/contract.md). Standard library only."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+
+SETTINGS_MODULE = "settings"  # a skill's POLICY is in module <entrypoint>.settings
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class MotionCost:
 
 @dataclass(frozen=True)
 class SkillPolicy:
-    """Per-skill dispatcher policy, one module-level ``POLICY`` per skill (contract/docs/contract.md).
+    """Per-skill dispatcher policy, one module-level ``POLICY`` per skill settings module (contract/docs/contract.md).
     ``timeout`` and ``cost`` are a constant or a function of the validated params; the dispatcher
     reads them only through ``timeout_s(params)`` and ``motion_cost(params)``."""
 

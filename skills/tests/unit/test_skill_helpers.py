@@ -12,21 +12,24 @@ from contract import env, process, runtime
 from contract.policy import MotionCost
 from contract.schema import RobotState
 from services.robot import client as robot_client
+from skills import sit, turn, walk
 from skills.runtime import motion, runner
-from skills.sit import skill as sit
-from skills.turn import skill as turn
-from skills.walk import skill as walk
+from skills.sit import settings as sit_settings
+from skills.turn import settings as turn_settings
+from skills.turn import skill as turn_skill
+from skills.walk import settings as walk_settings
+from skills.walk import skill as walk_skill
 
 
 def test_policy_resolves_constants_and_functions():
     p = {"direction": "forward", "distance_m": 1.5}
-    walk_s = 1.5 / walk.VELOCITY_MPS * walk.CAP_FACTOR + walk.CAP_S
+    walk_s = 1.5 / walk_skill.VELOCITY_MPS * walk_settings.CAP_FACTOR + walk_settings.CAP_S
     assert walk.POLICY.timeout_s(p) == motion.MOTION_BASE_S + motion.MOTION_FACTOR * walk_s
-    turn_s = math.radians(90) / turn.YAW_RATE_RPS * turn.CAP_FACTOR + turn.CAP_S
+    turn_s = math.radians(90) / turn_skill.YAW_RATE_RPS * turn_settings.CAP_FACTOR + turn_settings.CAP_S
     turn_timeout = motion.MOTION_BASE_S + motion.MOTION_FACTOR * turn_s
     assert turn.POLICY.timeout_s({"direction": "left", "angle_deg": 90}) == turn_timeout
     assert walk.POLICY.motion_cost(p) == MotionCost(distance_m=1.5)
-    assert sit.POLICY.timeout_s({}) == sit.TIMEOUT_S
+    assert sit.POLICY.timeout_s({}) == sit_settings.TIMEOUT_S
     assert sit.POLICY.motion_cost({}) == MotionCost()
     assert type(MotionCost(rotation_deg=90).rotation_deg) is float
 

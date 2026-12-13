@@ -153,7 +153,7 @@ go2-dispatcher/
 │       └── tests/              # unit/: vision unit tests (excluded from the wheel)
 ├── skills/                     # skills package: the loaded skill set (config skills.dir)
 │   ├── runtime/                # skill-side runner, fault hook, motion helpers
-│   ├── <name>/                 # one folder per skill: SKILL.md, skill.py, __init__.py, __main__.py
+│   ├── <name>/                 # one folder per skill: SKILL.md, skill.py, settings.py, __init__.py, __main__.py
 │   ├── docs/                   # skills.md
 │   └── tests/                  # unit/: skills unit tests (excluded from the wheel)
 ├── tests/                      # cross-package tests: integration/, shared helpers/, pytest_plugin.py (options)

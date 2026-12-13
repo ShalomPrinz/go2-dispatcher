@@ -22,7 +22,7 @@ from contract.manifest import (
     SkillSection,
     parse_skill_file,
 )
-from contract.policy import MotionCost, SkillPolicy
+from contract.policy import SETTINGS_MODULE, MotionCost, SkillPolicy
 from services.vision import client as vision_client
 
 from .models import RegistryError
@@ -47,11 +47,17 @@ class SkillDescriptor:
 # --- loading ---------------------------------------------------------------------
 
 
-def _imports_vision(entrypoint: str) -> bool:
-    """True iff the entry module or a loaded submodule of it has the vision client module as a global."""
+def _is_vision_call(value: object) -> bool:
+    """True iff ``value`` is defined in a module that holds the vision client module as a global."""
+    module = sys.modules.get(getattr(value, "__module__", None) or "")
+    return module is not None and any(v is vision_client for v in vars(module).values())
+
+
+def _calls_vision(entrypoint: str) -> bool:
+    """True iff the entry module or a loaded submodule of it holds a vision call, such as skills.runtime.detect."""
     prefix = entrypoint + "."
     mods = [m for n, m in list(sys.modules.items()) if n == entrypoint or n.startswith(prefix)]
-    return any(v is vision_client for m in mods for v in vars(m).values())
+    return any(_is_vision_call(v) for m in mods for v in vars(m).values())
 
 
 def _load_skill(folder: Path) -> SkillDescriptor:
@@ -65,26 +71,33 @@ def _load_skill(folder: Path) -> SkillDescriptor:
         raise RegistryError(f"{path}: name '{name}' does not match folder name '{folder.name}'")
 
     try:
-        module = importlib.import_module(entrypoint)
+        importlib.import_module(entrypoint)
     except Exception as e:  # any import failure makes the skill unusable
         raise RegistryError(f"{path}: entrypoint '{entrypoint}' is not importable: {type(e).__name__}: {e}") from None
+    settings = f"{entrypoint}.{SETTINGS_MODULE}"
+    try:
+        module = importlib.import_module(settings)
+    except Exception as e:
+        raise RegistryError(
+            f"{path}: settings module '{settings}' is not importable: {type(e).__name__}: {e}"
+        ) from None
     policy = getattr(module, "POLICY", None)
     if policy is None:
-        raise RegistryError(f"{path}: module '{entrypoint}' has no POLICY")
+        raise RegistryError(f"{path}: module '{settings}' has no POLICY")
     if not isinstance(policy, SkillPolicy):
-        raise RegistryError(f"{path}: {entrypoint}.POLICY is not a SkillPolicy")
+        raise RegistryError(f"{path}: {settings}.POLICY is not a SkillPolicy")
     if policy.name != name:
         raise RegistryError(f"{path}: POLICY.name '{policy.name}' does not match name '{name}'")
 
     uses_vision, moves = bool(fm.uses_vision), bool(fm.moves)
-    imports_vision = _imports_vision(entrypoint)
-    if uses_vision != imports_vision:
-        found = "imports" if imports_vision else "does not import"
+    calls_vision = _calls_vision(entrypoint)
+    if uses_vision != calls_vision:
+        found = "calls" if calls_vision else "does not call"
         raise RegistryError(
             f"{path}: uses_vision is {str(uses_vision).lower()} but '{entrypoint}' {found} {vision_client.__name__}"
         )
     if policy.cost != MotionCost() and not moves:  # a callable cost counts as motion
-        raise RegistryError(f"{path}: {entrypoint}.POLICY has a motion cost but the skill does not declare moves: true")
+        raise RegistryError(f"{path}: {settings}.POLICY has a motion cost but the skill does not declare moves: true")
 
     return SkillDescriptor(
         name=name,

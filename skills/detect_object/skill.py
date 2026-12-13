@@ -3,28 +3,13 @@
 from __future__ import annotations
 
 import difflib
-import time
 
-from contract import policy
-from contract.runtime import SkillOutcome, ms_since
-from contract.schema import ErrorCode
-from contract.vision import COCO_CLASSES
-from services.vision import client, protocol
-from services.vision.protocol import DetectorError
-from skills.runtime import runner, vision
-from skills.runtime.motion import PROCESS_OVERHEAD_S
+from skills.runtime import COCO_CLASSES, ErrorCode, SkillOutcome, VisionError, detect
 
 SUGGESTIONS_N = 3
 SUGGESTIONS_CUTOFF = 0.5
 CONFIDENCE_DECIMALS = 2
 REPLY_WAIT_S = 5.0  # vision service reply: camera grab with its retry (under about 2 s) + inference (tunable)
-TIMEOUT_S = PROCESS_OVERHEAD_S + REPLY_WAIT_S  # the detector is loaded by the vision service, not here
-
-POLICY = policy.SkillPolicy(
-    name="detect_object",
-    timeout=TIMEOUT_S,
-    context_observations=("object_found", "angle_deg", "distance_m", "confidence"),
-)
 
 
 def unsupported_message(target: str) -> str:
@@ -41,30 +26,15 @@ def body(params: dict) -> SkillOutcome:
         return SkillOutcome.error(
             ErrorCode.UNSUPPORTED_OBJECT, unsupported_message(target), observations=obs, timing={}
         )
-    t = time.monotonic()
     try:
-        conn = client.connect(client.socket_path())
-    except DetectorError as e:
-        timing = {"connect_ms": ms_since(t)}
-        return SkillOutcome.error(e.code, protocol.error_message(e), observations=obs, timing=timing)
-    timing = {"connect_ms": ms_since(t)}
-    t = time.monotonic()
-    try:
-        with conn:
-            found = vision.detect(conn, target, REPLY_WAIT_S)
-    except DetectorError as e:
-        timing["exec_ms"] = ms_since(t)
-        return SkillOutcome.error(e.code, protocol.error_message(e), observations=obs, timing=timing)
-    timing["exec_ms"] = ms_since(t)
-    obs["object_found"] = bool(found.found)
+        found = detect(target, REPLY_WAIT_S)
+    except VisionError as e:
+        return SkillOutcome.error(e.code, e.message, observations=obs, timing=e.timing)
+    obs["object_found"] = found.found
     if found.found and found.confidence is not None:  # protocol.parse_reply checked the fields
         obs.update(
             angle_deg=found.angle_deg,
             distance_m=found.distance_m,
             confidence=round(float(found.confidence), CONFIDENCE_DECIMALS),
         )
-    return SkillOutcome.ok(observations=obs, timing=timing)
-
-
-def main() -> None:
-    runner.run_skill(POLICY, body)
+    return SkillOutcome.ok(observations=obs, timing=found.timing)

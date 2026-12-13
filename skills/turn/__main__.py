@@ -1,3 +1,3 @@
-from skills.turn import main
+from skills.turn.settings import main
 
 main()

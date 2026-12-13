@@ -1,1 +1,24 @@
-"""Skill runtime: run_skill, the motion and vision helpers and the stub's skill faults (skills/docs/skills.md)."""
+"""Skill runtime (skills/docs/skills.md). The package is the interface a skill module imports: the result type,
+error codes, shared constants and the motion and vision calls. run_skill, the motion and vision helpers and the
+stub's skill faults are its submodules."""
+
+from contract.constants import YAW_SIGN
+from contract.runtime import SkillOutcome
+from contract.schema import ErrorCode
+from contract.vision import COCO_CLASSES
+from skills.runtime.motion import Velocity, actions, move_toward, single_action
+from skills.runtime.vision import Detection, VisionError, detect
+
+__all__ = [
+    "COCO_CLASSES",
+    "YAW_SIGN",
+    "Detection",
+    "ErrorCode",
+    "SkillOutcome",
+    "Velocity",
+    "VisionError",
+    "actions",
+    "detect",
+    "move_toward",
+    "single_action",
+]

@@ -195,6 +195,11 @@ def test_entrypoint_not_importable(tmp_path):
     assert_registry_error(tmp_path, path, "importable")
 
 
+def test_settings_module_not_importable(tmp_path):
+    path = write_skill(tmp_path, "demo", "", entrypoint=f"{SKILL_MODULES}.no_settings")
+    assert_registry_error(tmp_path, path, "settings module")
+
+
 def test_module_without_policy(tmp_path):
     path = write_skill(tmp_path, "demo", "", entrypoint=f"{SKILL_MODULES}.no_policy")
     assert_registry_error(tmp_path, path, "POLICY")
@@ -228,7 +233,7 @@ def test_declarations_match_the_module(tmp_path):
     assert (walks.uses_vision, walks.moves) == (False, True)
 
 
-def test_vision_client_in_a_submodule_of_the_entry_package(tmp_path):
+def test_vision_call_in_a_submodule_of_the_entry_package(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     write_skill(a, "demo", "uses_vision: true\n", entrypoint=f"{SKILL_MODULES}.vision_pkg")
     path = write_skill(b, "demo", "", entrypoint=f"{SKILL_MODULES}.vision_pkg")
@@ -236,12 +241,12 @@ def test_vision_client_in_a_submodule_of_the_entry_package(tmp_path):
     assert_registry_error(b, path, "uses_vision is false")
 
 
-def test_uses_vision_without_vision_client(tmp_path):
+def test_uses_vision_without_vision_call(tmp_path):
     path = write_skill(tmp_path, "demo", "uses_vision: true\n")
-    assert_registry_error(tmp_path, path, "does not import services.vision.client")
+    assert_registry_error(tmp_path, path, "does not call services.vision.client")
 
 
-def test_vision_client_without_uses_vision(tmp_path):
+def test_vision_call_without_uses_vision(tmp_path):
     path = write_skill(tmp_path, "demo", "", entrypoint=f"{SKILL_MODULES}.vision")
     assert_registry_error(tmp_path, path, "uses_vision is false")
 

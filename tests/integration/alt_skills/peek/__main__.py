@@ -1,3 +1,3 @@
-from tests.integration.alt_skills.peek import main
+from tests.integration.alt_skills.peek.settings import main
 
 main()

@@ -171,12 +171,14 @@ print(json.dumps({"modules": names, "heavy": heavy, "out": buf.getvalue(),
         "skills.runtime.faults",
         "skills.runtime.motion",
         "skills.runtime.runner",
+        "skills.runtime.vision",
         *(f"skills.{n}" for n in SKILLS),
+        *(f"skills.{n}.settings" for n in SKILLS),
         *(f"skills.{n}.skill" for n in SKILLS),
     } <= set(out["modules"])
     assert out["heavy"] == [] and out["out"] == "" and proc.stderr == ""
     for n in SKILLS:
-        assert out["policies"][n] == n
+        assert out["policies"][n] == out["policies"][f"{n}.settings"] == n
 
 
 # --- observations -----------------------------------------------------------------

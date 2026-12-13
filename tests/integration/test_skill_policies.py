@@ -11,13 +11,14 @@ from contract.policy import MotionCost
 from dispatcher.registry import Registry
 from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR
 from services.robot import protocol, read_state, stop_move
-from skills.detect_object import skill as detect_object
+from skills import detect_object, sit, stand, stretch, turn, walk
 from skills.runtime import motion
-from skills.sit import skill as sit
-from skills.stand import skill as stand
-from skills.stretch import skill as stretch
-from skills.turn import skill as turn
-from skills.walk import skill as walk
+from skills.sit import skill as sit_skill
+from skills.stand import skill as stand_skill
+from skills.stretch import skill as stretch_skill
+from skills.turn import settings as turn_settings
+from skills.turn import skill as turn_skill
+from skills.walk import skill as walk_skill
 
 REGISTRY = Registry.load(BUILTIN_SKILLS_DIR)
 
@@ -32,11 +33,13 @@ def max_params(name: str) -> dict:
 
 # Commanded motion time plus settle wait, from the skills' own constants.
 MOTION_S = {
-    "walk": lambda p: p["distance_m"] / walk.VELOCITY_MPS,
-    "turn": lambda p: math.radians(p["angle_deg"]) / turn.YAW_RATE_RPS * turn.CAP_FACTOR + turn.CAP_S,
-    "sit": lambda p: sit.SETTLE_S,
-    "stand": lambda p: stand.SETTLE_S,
-    "stretch": lambda p: stretch.SETTLE_S,
+    "walk": lambda p: p["distance_m"] / walk_skill.VELOCITY_MPS,
+    "turn": lambda p: (
+        math.radians(p["angle_deg"]) / turn_skill.YAW_RATE_RPS * turn_settings.CAP_FACTOR + turn_settings.CAP_S
+    ),
+    "sit": lambda p: sit_skill.SETTLE_S,
+    "stand": lambda p: stand_skill.SETTLE_S,
+    "stretch": lambda p: stretch_skill.SETTLE_S,
     "detect_object": lambda p: 0.0,
 }
 
@@ -65,7 +68,7 @@ def test_sport_client_timeouts_cover_a_lost_reply():
     for name in ("walk", "turn", "sit", "stretch"):
         p = max_params(name)
         assert REGISTRY[name].policy.timeout_s(p) >= budget_s + MOTION_S[name](p), name
-    assert stand.POLICY.timeout_s({}) >= budget_s + protocol.SPORT_CLIENT_TIMEOUT_S + stand.SETTLE_S  # two calls
+    assert stand.POLICY.timeout_s({}) >= budget_s + protocol.SPORT_CLIENT_TIMEOUT_S + stand_skill.SETTLE_S  # two calls
     assert stop_move.POLICY.timeout_s({}) >= budget_s + stop_move.SETTLE_S
 
 

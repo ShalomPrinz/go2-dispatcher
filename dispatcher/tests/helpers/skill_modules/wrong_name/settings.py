@@ -1,4 +1,4 @@
-"""Test skill module whose POLICY.name does not match its SKILL.md name."""
+"""Settings of the wrong_name test skill."""
 
 from contract.policy import SkillPolicy
 

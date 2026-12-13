@@ -1,3 +1,3 @@
-from skills.sit import main
+from skills.sit.settings import main
 
 main()

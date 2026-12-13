@@ -14,7 +14,9 @@ from services.robot.backends import NoArmHook
 from services.robot.backends import sim as sim_backend
 from services.robot.protocol import MoveTarget
 from services.robot.state_store import StateStore
+from skills.turn import settings as turn_settings
 from skills.turn import skill as turn
+from skills.walk import settings as walk_settings
 from skills.walk import skill as walk
 from tests.helpers.fake_clock import Clock
 
@@ -51,7 +53,10 @@ def run_move(vx: float, vy: float, vyaw: float, duration_s: float, target=None, 
 
 def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
     params, d = {"distance_m": 2.4}, 2.4
-    target, cap_s = MoveTarget(distance_m=d, lead_s=walk.LEAD_S), walk.MOVE.cap(walk._nominal_s(params))
+    target, cap_s = (
+        MoveTarget(distance_m=d, lead_s=walk_settings.LEAD_S),
+        walk_settings.MOVE.cap(walk.nominal_s(params)),
+    )
     tick_m = protocol.CMD_PERIOD_S * walk.VELOCITY_MPS
     run_move(walk.VELOCITY_MPS, 0.0, 0.0, cap_s, target, publish=False)  # no position: open loop
     pose = stub_state.read_state(state).pose
@@ -68,7 +73,7 @@ def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
 
 def test_stub_turn_covers_its_angle_open_and_closed_loop(state):
     params, yaw = {"angle_deg": 90.0}, math.radians(90.0)
-    target, cap_s = MoveTarget(yaw_rad=yaw, lead_s=turn.LEAD_S), turn.MOVE.cap(turn._nominal_s(params))
+    target, cap_s = MoveTarget(yaw_rad=yaw, lead_s=turn_settings.LEAD_S), turn_settings.MOVE.cap(turn.nominal_s(params))
     tick_rad = protocol.CMD_PERIOD_S * turn.YAW_RATE_RPS
     run_move(0.0, 0.0, turn.YAW_RATE_RPS, cap_s, target, publish=False)  # no yaw: open loop
     assert stub_state.read_state(state).pose.yaw == pytest.approx(yaw, abs=tick_rad / 2)  # whole periods

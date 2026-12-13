@@ -53,19 +53,31 @@ class CappedMove:
     def timeout(self, nominal_s: float) -> float:
         return motion_timeout(self.cap(nominal_s))
 
-    def run(
-        self,
-        velocity: Velocity,
-        nominal_s: float,
-        observations: dict,
-        *,
-        yaw_rad: float | None = None,
-        distance_m: float | None = None,
-    ) -> SkillOutcome:
-        """``move`` to the target given by ``yaw_rad`` or ``distance_m``; ``observations`` go before move's own."""
-        target = MoveTarget(lead_s=self.lead_s, yaw_rad=yaw_rad, distance_m=distance_m)
-        outcome = move(velocity, self.cap(nominal_s), target)
-        return replace(outcome, observations={**observations, **outcome.observations})
+
+_capped_move: CappedMove | None = None  # the running skill's cap, set by run_skill
+
+
+def use_capped_move(capped: CappedMove) -> None:
+    """run_skill's hook: the cap and lead time ``move_toward`` applies in this process."""
+    global _capped_move
+    _capped_move = capped
+
+
+def move_toward(
+    velocity: Velocity,
+    nominal_s: float,
+    observations: dict,
+    *,
+    yaw_rad: float | None = None,
+    distance_m: float | None = None,
+) -> SkillOutcome:
+    """``move`` to the target given by ``yaw_rad`` or ``distance_m``, capped by the skill's CappedMove;
+    ``observations`` go before move's own."""
+    if _capped_move is None:
+        raise RuntimeError("move_toward needs the skill's CappedMove from run_skill")
+    target = MoveTarget(lead_s=_capped_move.lead_s, yaw_rad=yaw_rad, distance_m=distance_m)
+    outcome = move(velocity, _capped_move.cap(nominal_s), target)
+    return replace(outcome, observations={**observations, **outcome.observations})
 
 
 def _refused(e: Refused | ServiceUnavailable, obs: dict, timing: dict) -> SkillOutcome:

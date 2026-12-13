@@ -13,13 +13,15 @@ from services.vision import client
 from services.vision.protocol import DetectResult
 from skills.detect_object import skill as detect_object
 from skills.runtime import motion
+from skills.turn import settings as turn_settings
 from skills.turn import skill as turn
+from skills.walk import settings as walk_settings
 from skills.walk import skill as walk
 
 
 @pytest.fixture
 def moves(monkeypatch):
-    """Record motion.move calls and answer ok with the service's own observations."""
+    """Record motion.move calls and answer ok with the service's own observations; the test sets the cap."""
     sent: list[tuple] = []
 
     def move(velocity, duration_s, target=None):
@@ -33,20 +35,24 @@ def moves(monkeypatch):
 @pytest.mark.parametrize(
     "direction, vx, vy", [("forward", 1, 0), ("backward", -1, 0), ("left", 0, 1), ("right", 0, -1)]
 )
-def test_walk_maps_direction_to_velocity_and_caps_the_move(moves, direction, vx, vy):
+def test_walk_maps_direction_to_velocity_and_caps_the_move(moves, monkeypatch, direction, vx, vy):
+    monkeypatch.setattr(motion, "_capped_move", walk_settings.MOVE)
     o = walk.body({"direction": direction, "distance_m": 1.2})
     v = walk.VELOCITY_MPS
-    cap_s = 1.2 / v * walk.CAP_FACTOR + walk.CAP_S
-    assert moves == [(motion.Velocity(vx * v, vy * v, 0.0), cap_s, MoveTarget(lead_s=walk.LEAD_S, distance_m=1.2))]
+    cap_s = 1.2 / v * walk_settings.CAP_FACTOR + walk_settings.CAP_S
+    assert moves == [
+        (motion.Velocity(vx * v, vy * v, 0.0), cap_s, MoveTarget(lead_s=walk_settings.LEAD_S, distance_m=1.2))
+    ]
     assert o.observations == {"direction": direction, "distance_m": 1.2, "duration_s": 1.0, "sdk_ret": 0}
 
 
 @pytest.mark.parametrize("direction, sign", [("left", 1), ("right", -1)])
-def test_turn_maps_direction_to_yaw_sign_and_caps_the_move(moves, direction, sign):
+def test_turn_maps_direction_to_yaw_sign_and_caps_the_move(moves, monkeypatch, direction, sign):
+    monkeypatch.setattr(motion, "_capped_move", turn_settings.MOVE)
     o = turn.body({"direction": direction, "angle_deg": 90})
     yaw = math.radians(90)
-    cap_s = yaw / turn.YAW_RATE_RPS * turn.CAP_FACTOR + turn.CAP_S
-    target = MoveTarget(lead_s=turn.LEAD_S, yaw_rad=sign * yaw)
+    cap_s = yaw / turn.YAW_RATE_RPS * turn_settings.CAP_FACTOR + turn_settings.CAP_S
+    target = MoveTarget(lead_s=turn_settings.LEAD_S, yaw_rad=sign * yaw)
     assert moves == [(motion.Velocity(0.0, 0.0, sign * turn.YAW_RATE_RPS), cap_s, target)]
     assert o.observations == {"direction": direction, "angle_deg": 90.0, "duration_s": 1.0, "sdk_ret": 0}
 

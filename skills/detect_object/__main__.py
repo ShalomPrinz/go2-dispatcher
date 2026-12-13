@@ -1,3 +1,3 @@
-from skills.detect_object import main
+from skills.detect_object.settings import main
 
 main()

@@ -1,4 +1,4 @@
-"""Valid test skill module with a motion cost: POLICY.name == "demo"."""
+"""Settings of the moving test skill."""
 
 from contract.policy import MotionCost, SkillPolicy
 

@@ -1,4 +1,4 @@
-"""Valid test skill module: POLICY.name == "demo"."""
+"""Settings of the vision test skill."""
 
 from contract.policy import SkillPolicy
 

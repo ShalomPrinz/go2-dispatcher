@@ -1,3 +1,3 @@
-from skills.walk import main
+from skills.walk.settings import main
 
 main()

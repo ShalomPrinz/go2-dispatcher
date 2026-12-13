@@ -81,6 +81,13 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "A skill module imports only skills.runtime and the standard library"
+type = "forbidden"                      # skills/<name>/skill.py is copied unchanged into the OpenClaw catalog (skills/docs/skills.md)
+source_modules = ["skills.*.skill"]
+forbidden_modules = ["contract", "services", "dispatcher", "analysis", "tests", "skills.*.settings"]
+allow_indirect_imports = true           # skills.runtime imports contract and the client surfaces; only direct imports count
+
+[[tool.importlinter.contracts]]
 name = "The robot and vision services are independent of each other"
 type = "independence"
 modules = ["services.robot", "services.vision"]

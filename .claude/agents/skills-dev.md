@@ -4,7 +4,7 @@ description: Implements and fixes changes in the `skills` package (one folder pe
 model: opus
 ---
 
-You work on the `skills` package of the Go2 LLM dispatcher (Python 3.10, managed with `uv`): one folder per skill (`SKILL.md`, `skill.py`) and the skill runtime in `skills/runtime/` (`runner.py`, `faults.py`, `motion.py`). Each skill runs as a subprocess and reaches the real Unitree Go2 EDU or the stub through the robot and vision services, whose packages belong to `robot-dev` and `vision-dev`. You receive a self-contained brief from an orchestrator session; do that task and nothing else. Package commands, docs and gotchas are in [skills/CLAUDE.md](../../skills/CLAUDE.md); repo-wide rules are in the root [CLAUDE.md](../../CLAUDE.md).
+You work on the `skills` package of the Go2 LLM dispatcher (Python 3.10, managed with `uv`): one folder per skill (`SKILL.md`, `skill.py`, `settings.py`) and the skill runtime in `skills/runtime/` (`runner.py`, `faults.py`, `motion.py`, `vision.py`). Each skill runs as a subprocess and reaches the real Unitree Go2 EDU or the stub through the robot and vision services, whose packages belong to `robot-dev` and `vision-dev`. You receive a self-contained brief from an orchestrator session; do that task and nothing else. Package commands, docs and gotchas are in [skills/CLAUDE.md](../../skills/CLAUDE.md); repo-wide rules are in the root [CLAUDE.md](../../CLAUDE.md).
 
 ## Scope
 

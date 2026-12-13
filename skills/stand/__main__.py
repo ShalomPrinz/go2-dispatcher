@@ -1,3 +1,3 @@
-from skills.stand import main
+from skills.stand.settings import main
 
 main()

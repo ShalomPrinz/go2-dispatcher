@@ -1,3 +1,3 @@
-from tests.integration.alt_skills.spin import main
+from tests.integration.alt_skills.spin.settings import main
 
 main()
