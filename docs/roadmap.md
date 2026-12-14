@@ -73,11 +73,10 @@ The gate for experiments with participants, collected from the sections above. E
 
 1. Resolve the [pending human work](#pending-human-work) below (live API check, robot checklist, Python pin, Telegram test, odometry source and accuracy).
 2. Implement the [v2 plan](#v2-plan).
-3. Build the OpenClaw baseline catalog: the skill module split, the generator and direct runtime in `skills/openclaw/`, and its tests ([project.md](project.md#running-the-skills-on-openclaw-proposal)).
-4. Build the medium and composite skill tiers ([future ideas](#future-ideas)).
-5. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
-6. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
-7. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
+3. Build the medium and composite skill tiers ([future ideas](#future-ideas)).
+4. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
+5. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
+6. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
 
 ## Pending human work
 
@@ -95,4 +94,5 @@ The gate for experiments with participants, collected from the sections above. E
 | Choose the onboard computer that runs the whole system on the robot ([architecture.md](architecture.md#design-decisions)) and have it ordered. | The student chooses; the advisor orders through university purchasing |
 | When the onboard computer (planned: NVIDIA Jetson Orin Nano Super developer kit) arrives, measure `detect_object` time with `yolo26s` and `yolo26m` on its GPU, and switch the default to `yolo26m` if it fits the time budget ([vision.md](../services/vision/docs/vision.md#design-decisions)). | The student, at the robot |
 | Check whether the lab Wi-Fi allows Telegram and the LLM API. The university network is known to block Telegram; a lab hotspot is the stopgap. | The student |
+| Run the generated OpenClaw catalog on the robot, so far tested only against a fake SDK ([openclaw.md](../skills/openclaw/docs/openclaw.md)): each skill once, both guards (a move above the maximum, avoidance off), the remote working after a move (`UseRemoteCommandFromApi(False)`), walk and turn distance against the open-loop texts, and the `detect_object` time with the detector loaded per call against OpenClaw's exec `yieldMs`. | Supervised human check at the robot; record results in [openclaw.md](../skills/openclaw/docs/openclaw.md) |
 | Set up the [OpenClaw 2 baseline](project.md#preparing-the-openclaw-2-comparison), including per-task session policy, the error and resubmission rules, skills logging their own timing and outcome, and re-measuring compaction on version 2. | The student, after this system runs smoothly on the robot; whether the baseline is tuned and the session policy are confirmed with the advisor |
