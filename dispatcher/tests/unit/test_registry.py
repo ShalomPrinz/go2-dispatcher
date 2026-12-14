@@ -241,6 +241,11 @@ def test_vision_call_in_a_submodule_of_the_entry_package(tmp_path):
     assert_registry_error(b, path, "uses_vision is false")
 
 
+def test_vision_call_through_a_function_of_another_module(tmp_path):
+    path = write_skill(tmp_path, "demo", "", entrypoint=f"{SKILL_MODULES}.vision_via")
+    assert_registry_error(tmp_path, path, "uses_vision is false")
+
+
 def test_uses_vision_without_vision_call(tmp_path):
     path = write_skill(tmp_path, "demo", "uses_vision: true\n")
     assert_registry_error(tmp_path, path, "does not call services.vision.client")

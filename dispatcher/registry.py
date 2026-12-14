@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import inspect
 import json
 import sys
 from dataclasses import dataclass
@@ -47,10 +48,21 @@ class SkillDescriptor:
 # --- loading ---------------------------------------------------------------------
 
 
+def _holds_vision(name: str, seen: set[str]) -> bool:
+    """True iff module ``name`` holds the vision client module, or a function of a module that does, as a global."""
+    module = sys.modules.get(name)
+    if module is None or name in seen:
+        return False
+    seen.add(name)
+    values = list(vars(module).values())
+    return any(v is vision_client for v in values) or any(
+        inspect.isfunction(v) and _holds_vision(v.__module__, seen) for v in values
+    )
+
+
 def _is_vision_call(value: object) -> bool:
-    """True iff ``value`` is defined in a module that holds the vision client module as a global."""
-    module = sys.modules.get(getattr(value, "__module__", None) or "")
-    return module is not None and any(v is vision_client for v in vars(module).values())
+    """True iff ``value`` is defined in a module that holds the vision client, directly or through a function."""
+    return _holds_vision(getattr(value, "__module__", None) or "", set())
 
 
 def _calls_vision(entrypoint: str) -> bool:

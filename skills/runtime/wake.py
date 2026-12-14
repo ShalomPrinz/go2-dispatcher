@@ -1,6 +1,6 @@
 """The wait (skills/docs/skills.md): stay still for the step's seconds; with the dispatcher's wake set in
-GO2_WAKE_ON, ask the vision service every WAKE_INTERVAL_S and end on the first entry seen. Standard library,
-contract, vision's client surface and skills only."""
+GO2_WAKE_ON, ask the vision service through skills.runtime.vision every WAKE_INTERVAL_S and end on the first entry
+seen. Standard library, contract and skills only."""
 
 from __future__ import annotations
 
@@ -12,9 +12,7 @@ import time
 from contract import backend
 from contract.env import WAKE_ON
 from contract.runtime import SkillOutcome, ms_since
-from services.vision import client, protocol
-from services.vision.protocol import CameraUnavailable, DetectorError
-from skills.runtime import faults
+from skills.runtime.vision import VisionError, detect_many
 
 WAKE_INTERVAL_S = 1.0  # start to start; about twice CAMERA_TIMEOUT_S (services/vision/docs/vision.md) (tunable)
 REPLY_WAIT_S = 5.0  # one check's reply wait, cut to the time left in the wait (tunable)
@@ -29,11 +27,8 @@ def wake_set() -> list[tuple[str, float | None]]:
 
 
 def _check(entries: list[tuple[str, float | None]], wait_s: float) -> dict | None:
-    """One detect_many request; the first entry met as observations, else None. Raises DetectorError."""
-    if faults.injected_error():
-        raise CameraUnavailable("injected camera fault")
-    with client.connect(client.socket_path()) as conn:
-        found = client.detect_many(conn, [c for c, _ in entries], wait_s)
+    """One detect_many request; the first entry met as observations, else None. Raises VisionError."""
+    found = detect_many([c for c, _ in entries], wait_s)
     for name, within_m in entries:
         r = found[name]
         if r.found and (within_m is None or (r.distance_m is not None and r.distance_m <= within_m)):
@@ -57,10 +52,10 @@ def wait(seconds: float) -> SkillOutcome:
             checks += 1
             try:
                 hit = _check(entries, min(REPLY_WAIT_S, seconds - waited))
-            except DetectorError as e:
+            except VisionError as e:
                 hit = None
                 failed += 1
-                print(f"wake check {checks} failed: {protocol.error_message(e)}", file=sys.stderr)
+                print(f"wake check {checks} failed: {e.message}", file=sys.stderr)
             spent = time.monotonic() - c0
             waited += spent
             if hit is not None:

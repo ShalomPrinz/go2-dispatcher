@@ -193,6 +193,12 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Only the dispatcher and the skills' vision entry point import the vision client"
+type = "protected"                      # one vision entry point per layer: the watch between steps, skills.runtime.vision inside one
+protected_modules = ["services.vision.client"]
+allowed_importers = ["services.vision", "dispatcher", "skills.runtime.vision", "skills.tests", "tests.integration"]
+
+[[tool.importlinter.contracts]]
 name = "Only the vision service imports the detector stack"
 type = "protected"                      # only the vision service and its weights downloader load torch, ultralytics or cv2
 protected_modules = ["services.vision.detectors", "services.vision.service", "ultralytics", "cv2"]

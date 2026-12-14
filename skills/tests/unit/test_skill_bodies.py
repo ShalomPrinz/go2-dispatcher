@@ -85,7 +85,9 @@ def test_detect_object_maps_the_result_into_observations(monkeypatch, result, ex
     asked: list[str] = []
     monkeypatch.setattr(client, "socket_path", lambda: "sock")
     monkeypatch.setattr(client, "connect", lambda path: FakeConn())
-    monkeypatch.setattr(client, "detect", lambda conn, target, wait_s: asked.append(target) or result)
+    monkeypatch.setattr(
+        client, "detect_many", lambda conn, targets, wait_s: asked.extend(targets) or {targets[0]: result}
+    )
     o = detect_object.body({"target": " Chair "})
     assert o.status == "ok" and asked == ["chair"]
     assert o.observations == {"target": "chair", "object_found": result.found, **extra}
