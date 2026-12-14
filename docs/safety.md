@@ -118,6 +118,15 @@ If the dispatcher host loses power or the network drops, none of this helps, and
 - Exceed the motion budget, the horizon, the call budget or the task time limit.
 - Receive raw stderr, tracebacks or provider error text. Every problem reaches it as one short line.
 
+## The OpenClaw catalog
+
+The catalog OpenClaw 2 runs in the study has none of this system's dispatcher-side limits or stop path; its direct runtime adds two guards of its own, which protect people near the robot and never correct a value for the model ([openclaw.md](../skills/openclaw/docs/openclaw.md#the-direct-runtime)):
+
+- **Obstacle avoidance confirmed on before each `walk` and `turn`**, as the robot service does at its start ([robot.md](../services/robot/docs/robot.md#obstacle-avoidance)); otherwise `motion_rejected` and no move. Each move hands the remote's commands back afterwards.
+- **A hard limit on one move, the `SKILL.md` maximum:** a `walk` or `turn` above it fails with `motion_rejected` before anything is sent to the robot.
+
+The supervised-operation rules above apply unchanged. OpenClaw has no stop word wired to [the stop path](#the-stop-path), so the e-stop in hand is the only stop. The catalog is tested only against a fake SDK; running it on the robot is a supervised check ([roadmap.md](roadmap.md#pending-human-work)).
+
 ## Design decisions
 
 - **Collisions are left to the Go2's built-in avoidance, always on, with no distance check of our own (decision 2026-11-30, unverified on the robot).** Rejected: our own obstacle-distance threshold guard, which would duplicate the built-in avoidance and might fight it. Details and the assumed 5 s wait: [robot.md](../services/robot/docs/robot.md#design-decisions).

@@ -18,6 +18,7 @@ class ErrorCode(str, Enum):
     CAMERA_UNAVAILABLE = "camera_unavailable"
     BAD_FRAME = "bad_frame"
     WEIGHTS_MISSING = "weights_missing"
+    MOTION_REJECTED = "motion_rejected"
 
     def __str__(self) -> str:  # Python 3.10 has no StrEnum
         return self.value
@@ -77,3 +78,9 @@ class VisionError(Exception):
     def __init__(self, code: ErrorCode, message: str, timing: dict) -> None:
         super().__init__(message)
         self.code, self.message, self.timing = code, message, timing
+
+
+def describe_exception(e: BaseException) -> str:
+    """ "<ExceptionType>: <first line of str(e)>", as contract.schema.describe_exception."""
+    first = str(e).splitlines()[0] if str(e) else ""
+    return f"{type(e).__name__}: {first}"

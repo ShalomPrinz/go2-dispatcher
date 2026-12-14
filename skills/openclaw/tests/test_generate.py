@@ -16,7 +16,7 @@ from skills.openclaw.generate import SKILLS_DIR, GenerateError, generate
 from skills.openclaw.runtime import ErrorCode, values
 
 SKILL_NAMES = sorted(p.parent.name for p in SKILLS_DIR.glob("*/SKILL.md"))
-CATALOG_IMPORTS = {"unitree_sdk2py", "cyclonedds", "torch", "ultralytics", "cv2"}  # the SDK and detector stack
+CATALOG_IMPORTS = {"unitree_sdk2py", "cyclonedds", "torch", "ultralytics", "cv2", "numpy"}  # the SDK and detector stack
 ENV_NAMES = {"environ", "getenv", "putenv", "environb", "unsetenv"}
 
 

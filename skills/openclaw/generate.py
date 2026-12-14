@@ -4,6 +4,7 @@ the catalog's skills.runtime with the values written in."""
 
 from __future__ import annotations
 
+import ast
 import json
 import shlex
 import shutil
@@ -24,6 +25,19 @@ OPENCLAW_DIR = Path(__file__).resolve().parent
 SKILLS_DIR = OPENCLAW_DIR.parent
 REPO_DIR = SKILLS_DIR.parent
 BOXES_PATH = REPO_DIR / "services" / "vision" / "boxes.py"
+# file -> (class or None, names): this system's robot and detector values the runtime keeps, read as literals
+SOURCE_CONSTANTS = {
+    REPO_DIR / "services" / "robot" / "protocol.py": (None, ("CMD_PERIOD_S", "SPORT_CLIENT_TIMEOUT_S")),
+    REPO_DIR / "services" / "robot" / "state_store.py": (None, ("STATE_WAIT_S",)),
+    REPO_DIR / "services" / "robot" / "backends" / "real.py": (
+        None,
+        ("SPORT_STATE_TOPIC", "AVOID_SWITCH_WAIT_S", "POSTURE_SITTING_MAX_M", "POSTURE_STANDING_MIN_M"),
+    ),
+    REPO_DIR / "services" / "vision" / "detectors" / "real.py": (
+        "RealDetector",
+        ("CAMERA_TIMEOUT_S", "GRAB_ATTEMPTS", "IMGSZ", "CONF"),
+    ),
+}
 BOXES_IMPORT = "from services.vision.protocol import DetectResult"
 BOXES_IMPORT_CATALOG = "from skills.runtime.interface import DetectResult"
 RUNTIME_SKIPPED = ("values.py",)  # the generator writes the catalog's values.py
@@ -86,15 +100,38 @@ def _write_runtime(dest: Path, network_interface: str, weights: Path, skills: li
     if boxes.count(BOXES_IMPORT) != 1:
         raise GenerateError(f"{BOXES_PATH}: expected the line {BOXES_IMPORT!r} once")
     (dest / "boxes.py").write_text(boxes.replace(BOXES_IMPORT, BOXES_IMPORT_CATALOG))
-    limits = {s.name: m for s in skills if s.moves and (m := _move_limits(s))}
+    values = {
+        "NETWORK_INTERFACE": network_interface,
+        "YOLO_WEIGHTS": str(weights),
+        "YAW_SIGN": dict(YAW_SIGN),
+        "COCO_CLASSES": tuple(COCO_CLASSES),
+        "MOVE_LIMITS": {s.name: m for s in skills if s.moves and (m := _move_limits(s))},
+        **source_constants(),
+    }
     (dest / "values.py").write_text(
-        '"""Values written in by skills.openclaw from the config file, contract and the SKILL.md files."""\n\n'
-        f"NETWORK_INTERFACE = {network_interface!r}\n"
-        f"YOLO_WEIGHTS = {str(weights)!r}\n"
-        f"YAW_SIGN = {dict(YAW_SIGN)!r}\n"
-        f"COCO_CLASSES = {tuple(COCO_CLASSES)!r}\n"
-        f"MOVE_LIMITS = {limits!r}\n"
+        '"""Values written in by skills.openclaw from the config file, contract, the robot and vision sources and '
+        'the SKILL.md files."""\n\n' + "".join(f"{name} = {value!r}\n" for name, value in values.items())
     )
+
+
+def source_constants() -> dict[str, object]:
+    """The SOURCE_CONSTANTS values, read from the files as literals: the catalog imports nothing of services."""
+    values: dict[str, object] = {}
+    for path, (cls, names) in SOURCE_CONSTANTS.items():
+        body = ast.parse(path.read_text()).body
+        if cls is not None:
+            body = next((n.body for n in body if isinstance(n, ast.ClassDef) and n.name == cls), [])
+        found: dict[str, ast.expr] = {}
+        for n in body:
+            if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+                found[n.targets[0].id] = n.value
+            elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.value is not None:
+                found[n.target.id] = n.value
+        for name in names:
+            if name not in found:
+                raise GenerateError(f"{path}: constant {name} not found")
+            values[name] = ast.literal_eval(found[name])
+    return values
 
 
 def _move_limits(skill: SkillFile) -> dict[str, float]:

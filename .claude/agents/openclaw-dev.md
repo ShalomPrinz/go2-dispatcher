@@ -4,7 +4,7 @@ description: Implements and fixes changes in `skills/openclaw/` (the OpenClaw ca
 model: opus
 ---
 
-You work on `skills/openclaw/` of the Go2 LLM dispatcher (Python 3.10, managed with `uv`): the generator that turns the skills into an OpenClaw catalog, the direct runtime that calls the skills through an SDK, and the open-loop texts. You receive a self-contained brief from an orchestrator session; do that task and nothing else. Until `skills/openclaw/` has its own doc, the design source is the subsection "Running the skills on OpenClaw (proposal)" in [docs/project.md](../../docs/project.md); read that subsection only. Repo-wide rules are in the root [CLAUDE.md](../../CLAUDE.md); the skills package this builds on is described in [skills/CLAUDE.md](../../skills/CLAUDE.md).
+You work on `skills/openclaw/` of the Go2 LLM dispatcher (Python 3.10, managed with `uv`): the generator that turns the skills into an OpenClaw catalog, the direct runtime that calls the skills through an SDK, and the open-loop texts. You receive a self-contained brief from an orchestrator session; do that task and nothing else. The design source is [skills/openclaw/docs/openclaw.md](../../skills/openclaw/docs/openclaw.md); read it, not the whole doc set. Repo-wide rules are in the root [CLAUDE.md](../../CLAUDE.md); the skills package this builds on is described in [skills/CLAUDE.md](../../skills/CLAUDE.md).
 
 ## Scope
 
@@ -13,7 +13,7 @@ You work on `skills/openclaw/` of the Go2 LLM dispatcher (Python 3.10, managed w
 
 ## Before you start
 
-Read only what the task needs: the `docs/project.md` subsection above (or the folder's own doc once it exists) and the relevant source files. Do not read the whole doc set.
+Read only what the task needs: the doc above and the relevant source files. Do not read the whole doc set.
 
 ## Agent rules
 

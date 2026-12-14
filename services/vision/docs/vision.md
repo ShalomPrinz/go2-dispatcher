@@ -68,6 +68,8 @@ The vision service applies no faults. A `detect_object` step's `error` fault is 
 - **`angle_deg`** from the box centre column ([angle](#angle)); **`distance_m`** from the box bottom row ([distance](#distance)).
 - Confidence is rounded to `CONFIDENCE_DECIMALS` decimals.
 
+The OpenClaw catalog's `detect_object` runs the same detection in the skill's own process, with no vision service: it loads YOLO and creates the `VideoClient` on every call, grabs one frame with the same timeout and attempts, predicts at the same `IMGSZ` and `CONF`, and turns the best box into `angle_deg` and `distance_m` with a copy of `boxes.py`, so its response has the same schema. The generator reads these constants from this package's files ([openclaw.md](../../../skills/openclaw/docs/openclaw.md#the-direct-runtime)).
+
 ### Fetching the weights
 
 `python -m services.vision.fetch_weights <absolute weights path>` is the only code that downloads weights; the dispatcher's `go2 fetch-weights` runs it as a subprocess with the resolved `robot.yolo_weights` path. If the file exists it does nothing. Otherwise it downloads the official ultralytics release asset named like the file (`yolo26s.pt`, `yolov8n.pt`, ...) with `attempt_download_asset` into a temporary directory beside the target and renames it, so a failed download leaves no partial file at the path. Exit codes: 0 the file exists or was downloaded; 1 failure (unknown model name, network error, `ultralytics` not installed), one line on stderr; 2 bad arguments (not exactly one absolute path). stdout ends with one status line (a download also prints ultralytics progress and retry messages before it).
