@@ -1,16 +1,6 @@
 ---
 name: wait
-entrypoint: skills.wait
 description: Stay in place without moving for a number of seconds.
-params:
-  seconds:
-    type: number
-    min: 1
-    max: 60
-    default: 5
-    unit: seconds
-    description: How long to wait.
-uses_vision: true
 ---
 
 ## Use when

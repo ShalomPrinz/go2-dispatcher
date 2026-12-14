@@ -1,14 +1,6 @@
 ---
 name: peek
-entrypoint: tests.integration.alt_skills.peek
 description: Look through the front camera once for an object. Does not move the robot.
-params:
-  target:
-    type: string
-    description: Object to look for, as a lowercase COCO class name.
-expect:
-  self_reported: true
-uses_vision: true
 ---
 
 ## Use when

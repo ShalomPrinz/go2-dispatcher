@@ -1,0 +1,9 @@
+entrypoint = "skills.stretch"
+moves = true
+
+[expect]
+posture = "standing"
+mode = 0
+
+[requires]
+posture = ["standing"]

@@ -33,7 +33,7 @@ flowchart LR
 
 - **Up-front planning** with a configurable horizon: one-step, batch or full-plan behaviour on one code path.
 - **Safety first:** stop word, step timeouts, task time limit, motion budget, single-instance lock. A stub backend is the default.
-- **Pluggable skills** defined by `SKILL.md` files (`walk`, `turn`, `sit`, `stretch`, `detect_object`); whole skill sets swap via config.
+- **Pluggable skills** defined by `SKILL.md` and `skill.toml` files (`walk`, `turn`, `sit`, `stretch`, `detect_object`); whole skill sets swap via config.
 - **Reproducible runs:** fixed prompts and a registry hash keep runs comparable across a study.
 
 ## Quick start

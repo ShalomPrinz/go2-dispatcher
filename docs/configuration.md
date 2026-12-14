@@ -73,7 +73,7 @@ There is no `temperature` key (adding one is an unknown-key error), and `tool_ch
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `dir` | path | `"skills"` | Skill set folder loaded by the registry: a folder of skill folders. Each subfolder with a `SKILL.md` is one skill; others (such as `skills/runtime/`) are skipped. |
+| `dir` | path | `"skills"` | Skill set folder loaded by the registry: a folder of skill folders. Each subfolder with a `SKILL.md` is one skill (it needs a `skill.toml` too); others (such as `skills/runtime/`) are skipped. |
 
 ### `[robot]`
 

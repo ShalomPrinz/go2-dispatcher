@@ -1,4 +1,5 @@
-"""SKILL.md schema and parser: frontmatter and the body's section template (contract/docs/contract.md).
+"""Skill manifest schema and parser: SKILL.md (name, description, the body's section template) and skill.toml
+(everything the system reads) (contract/docs/contract.md).
 
 Imported only by the dispatcher process; skill entry points must not import it (it pulls in pydantic and yaml,
 the one contract module that is not standard library only).
@@ -8,8 +9,9 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeVar
 
 import yaml
 from pydantic import (
@@ -18,7 +20,6 @@ from pydantic import (
     Field,
     StringConstraints,
     ValidationError,
-    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -26,7 +27,13 @@ from pydantic import (
 from contract.constants import YAW_SIGN
 from contract.schema import Posture
 
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # pragma: no cover - exercised only on 3.10
+    import tomli as tomllib
+
 SKILL_FILE = "SKILL.md"
+METADATA_FILE = "skill.toml"
 FRONTMATTER_DELIMITER = "---"
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 SECTION_PREFIX = "## "
@@ -36,10 +43,11 @@ _HEADING_RE = re.compile(r"^#{1,6}(\s|$)")
 
 Name = Annotated[str, StringConstraints(pattern=NAME_RE.pattern)]
 NonEmptyStr = Annotated[str, StringConstraints(pattern=r"\S")]
+_M = TypeVar("_M", bound=BaseModel)
 
 
 class SkillFileError(ValueError):
-    """A SKILL.md that cannot be read or fails the schema; the message starts with the file path."""
+    """A SKILL.md or skill.toml that cannot be read or fails the schema; the message starts with the file path."""
 
 
 class _Strict(BaseModel):
@@ -48,11 +56,11 @@ class _Strict(BaseModel):
 
 
 class ParamSpec(_Strict):
-    """One entry under ``params:``. ``required`` is true when the file gives no ``default``."""
+    """One ``[params.<name>]`` table. ``required`` is true when the file gives no ``default``."""
 
     type: Literal["number", "string", "enum"]
     description: NonEmptyStr
-    values: tuple[str, ...] | None = Field(default=None, strict=False)  # YAML gives a list
+    values: tuple[str, ...] | None = Field(default=None, strict=False)  # TOML gives a list
     min: float | None = Field(default=None, allow_inf_nan=False)
     max: float | None = Field(default=None, allow_inf_nan=False)
     default: Any = None
@@ -61,16 +69,6 @@ class ParamSpec(_Strict):
     @property
     def required(self) -> bool:
         return "default" not in self.model_fields_set
-
-    @field_validator("values", "min", "max", "unit", mode="before")
-    @classmethod
-    def _no_null(cls, v: Any, info: ValidationInfo) -> Any:
-        # an optional key, when present, must carry a value; a YAML set is not an ordered list
-        if v is None:
-            raise ValueError(f"'{info.field_name}' must not be null")
-        if info.field_name == "values" and not isinstance(v, (list, tuple)):
-            raise ValueError("values must be a list")
-        return v
 
     @model_validator(mode="after")
     def _check(self) -> ParamSpec:
@@ -137,13 +135,6 @@ class Expectation(_Strict):
     position_delta: PositionDelta | None = None
     self_reported: Literal[True] | None = None
 
-    @field_validator("posture", "mode", "yaw_delta", "position_delta", "self_reported", mode="before")
-    @classmethod
-    def _no_null(cls, v: Any, info: ValidationInfo) -> Any:
-        if v is None:
-            raise ValueError(f"'{info.field_name}' must not be null")
-        return v
-
     @model_validator(mode="after")
     def _check(self) -> Expectation:
         keys = self.model_fields_set
@@ -157,7 +148,7 @@ class Expectation(_Strict):
 class Precondition(_Strict):
     """Checked before dispatch: the current posture must be one of ``posture`` (contract/docs/contract.md)."""
 
-    posture: tuple[Posture, ...] = Field(strict=False)  # YAML gives a list
+    posture: tuple[Posture, ...] = Field(strict=False)  # TOML gives a list
 
     @field_validator("posture", mode="before")
     @classmethod
@@ -172,21 +163,10 @@ class Precondition(_Strict):
 
 
 class SkillFrontmatter(_Strict):
-    name: Name
-    entrypoint: NonEmptyStr
-    description: NonEmptyStr
-    params: dict[Name, ParamSpec] = {}  # frontmatter order
-    expect: Expectation | None = None  # absent: the step is unverified; not in the catalog
-    requires: Precondition | None = None  # absent: no precondition; not in the catalog
-    uses_vision: Literal[True] | None = None  # absent: not a vision client; not in the catalog
-    moves: Literal[True] | None = None  # absent: commands no robot motion; not in the catalog
+    """SKILL.md frontmatter: the two keys the model reads besides the body."""
 
-    @field_validator("expect", "requires", "uses_vision", "moves", mode="before")
-    @classmethod
-    def _no_null(cls, v: Any, info: ValidationInfo) -> Any:
-        if v is None:
-            raise ValueError(f"'{info.field_name}' must not be null")
-        return v
+    name: Name
+    description: NonEmptyStr
 
     @field_validator("description")
     @classmethod
@@ -195,8 +175,19 @@ class SkillFrontmatter(_Strict):
             raise ValueError("description must be a single line")
         return v
 
+
+class SkillMetadata(_Strict):
+    """skill.toml: everything the system reads about a skill; params are also rendered into the catalog."""
+
+    entrypoint: NonEmptyStr
+    params: dict[Name, ParamSpec] = {}  # file order
+    expect: Expectation | None = None  # absent: the step is unverified; not in the catalog
+    requires: Precondition | None = None  # absent: no precondition; not in the catalog
+    uses_vision: Literal[True] | None = None  # absent: not a vision client; not in the catalog
+    moves: Literal[True] | None = None  # absent: commands no robot motion; not in the catalog
+
     @model_validator(mode="after")
-    def _yaw_params(self) -> SkillFrontmatter:
+    def _yaw_params(self) -> SkillMetadata:
         # the yaw delta names a number param in degrees and an enum param covered by YAW_SIGN
         if self.expect is None or self.expect.yaw_delta is None:
             return self
@@ -213,7 +204,7 @@ class SkillFrontmatter(_Strict):
         return self
 
     @model_validator(mode="after")
-    def _position_params(self) -> SkillFrontmatter:
+    def _position_params(self) -> SkillMetadata:
         # the position delta names a number param in metres
         if self.expect is None or self.expect.position_delta is None:
             return self
@@ -231,26 +222,26 @@ class SkillSection(_Strict):
     text: str
 
 
-class SkillFile(SkillFrontmatter):
-    """A parsed SKILL.md: the frontmatter keys plus the body ``sections``, one per heading in template order."""
+class SkillManifest(SkillMetadata, SkillFrontmatter):
+    """A parsed skill folder: the SKILL.md frontmatter and body ``sections`` (template order) plus skill.toml."""
 
     sections: tuple[SkillSection, ...]
 
 
-def parse_skill_file(path: Path) -> SkillFile:
-    """Read and validate one SKILL.md, frontmatter then body; raises SkillFileError."""
-    data, body = _read_skill_file(path)
-    try:
-        fm = SkillFrontmatter.model_validate(data)  # rejects a 'sections' key like any unknown key
-    except ValidationError as e:
-        raise SkillFileError(f"{path}: {_format_validation_error(e)}") from None
+def parse_skill(folder: Path) -> SkillManifest:
+    """Read and validate a skill folder's SKILL.md (frontmatter, then body), then its skill.toml; raises
+    SkillFileError."""
+    doc_path, meta_path = folder / SKILL_FILE, folder / METADATA_FILE
+    data, body = _read_skill_file(doc_path)
+    doc = _validate(SkillFrontmatter, data, doc_path)  # rejects any key the system reads, like any unknown key
     try:
         sections = _parse_body(body)
     except ValueError as e:
-        raise SkillFileError(f"{path}: body: {e}") from None
+        raise SkillFileError(f"{doc_path}: body: {e}") from None
+    meta = _validate(SkillMetadata, _read_metadata(meta_path), meta_path)
     # fields_set keeps a param's missing default (required) and the class defaults
-    keys = {k: getattr(fm, k) for k in fm.model_fields_set}
-    return SkillFile.model_validate({**keys, "sections": sections})
+    keys = {k: getattr(m, k) for m in (doc, meta) for k in m.model_fields_set}
+    return SkillManifest.model_validate({**keys, "sections": sections})
 
 
 # --- helpers ---------------------------------------------------------------------
@@ -262,6 +253,13 @@ def _is_number(v: Any) -> bool:
 
 def _is_nonempty_str(v: Any) -> bool:
     return isinstance(v, str) and bool(v.strip())
+
+
+def _validate(model: type[_M], data: dict[str, Any], path: Path) -> _M:
+    try:
+        return model.model_validate(data)
+    except ValidationError as e:
+        raise SkillFileError(f"{path}: {_format_validation_error(e)}") from None
 
 
 def _format_validation_error(err: ValidationError) -> str:
@@ -326,3 +324,13 @@ def _read_skill_file(path: Path) -> tuple[dict[str, Any], list[str]]:
     if not isinstance(data, dict):
         raise SkillFileError(f"{path}: frontmatter must be a mapping")
     return data, lines[end + 1 :]
+
+
+def _read_metadata(path: Path) -> dict[str, Any]:
+    try:
+        with path.open("rb") as f:
+            return tomllib.load(f)
+    except OSError as e:
+        raise SkillFileError(f"{path}: cannot read: {e}") from None
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        raise SkillFileError(f"{path}: invalid TOML: {e}") from None

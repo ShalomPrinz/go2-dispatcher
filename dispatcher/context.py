@@ -68,7 +68,7 @@ def _pairs(items: Iterable[tuple[str, Any]]) -> str:
 
 
 def format_params(skill: str, params: dict[str, Any], registry: Registry) -> str:
-    """Known skill: declared params in frontmatter order, then undeclared keys in received
+    """Known skill: declared params in skill.toml order, then undeclared keys in received
     order. Unknown skill: received order."""
     desc = registry.get(skill)
     if desc is None:

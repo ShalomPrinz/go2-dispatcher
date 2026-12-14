@@ -9,7 +9,8 @@
     ],
     "ask": [
       "Bash(*--run-live*)",
-      "Edit(//**/skills/*/SKILL.md)"
+      "Edit(//**/skills/*/SKILL.md)",
+      "Edit(//**/skills/*/skill.toml)"
     ],
     "allow": [
       "Bash(uv run pytest *)",

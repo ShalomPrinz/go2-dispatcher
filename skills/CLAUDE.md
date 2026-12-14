@@ -1,13 +1,13 @@
 # skills/CLAUDE.md
 
-The `skills` package: one folder per skill (`skills/<name>/`: `SKILL.md`, `skill.py`, `settings.py`, `__init__.py`, `__main__.py`) and the skill runtime `skills/runtime/` (`runner.py`, `motion.py`, `vision.py`, `wake.py`, `faults.py`). The contract the skills follow, including the generic process runtime they run on (`contract/runtime.py`, not `skills/runtime/`), is the `contract` package ([contract/CLAUDE.md](../contract/CLAUDE.md)); the robot service they move and read state through is the `services.robot` package ([services/robot/CLAUDE.md](../services/robot/CLAUDE.md)); the vision service `detect_object` and `wait` ask is the `services.vision` package ([services/vision/CLAUDE.md](../services/vision/CLAUDE.md)). Repo-wide rules are in the root [CLAUDE.md](../CLAUDE.md).
+The `skills` package: one folder per skill (`skills/<name>/`: `SKILL.md`, `skill.toml`, `skill.py`, `settings.py`, `__init__.py`, `__main__.py`) and the skill runtime `skills/runtime/` (`runner.py`, `motion.py`, `vision.py`, `wake.py`, `faults.py`). The contract the skills follow, including the generic process runtime they run on (`contract/runtime.py`, not `skills/runtime/`), is the `contract` package ([contract/CLAUDE.md](../contract/CLAUDE.md)); the robot service they move and read state through is the `services.robot` package ([services/robot/CLAUDE.md](../services/robot/CLAUDE.md)); the vision service `detect_object` and `wait` ask is the `services.vision` package ([services/vision/CLAUDE.md](../services/vision/CLAUDE.md)). Repo-wide rules are in the root [CLAUDE.md](../CLAUDE.md).
 
 ## Commands
 
 ```bash
 uv run pytest skills -q                        # skills unit tests only
 uv run pytest -m integration                   # after touching a skill's subprocess behaviour or the response format
-uv run pytest --update-golden                  # after a SKILL.md change; then git diff dispatcher/tests/golden
+uv run pytest --update-golden                  # after a SKILL.md or skill.toml params change; then git diff dispatcher/tests/golden
 uv run go2 catalog                             # after touching the catalog: check catalog and registry hash
 uv run go2 --reset-stub                        # stub checks: back to standing (sit persists across tasks)
 ```
@@ -29,7 +29,7 @@ uv run go2 --reset-stub                        # stub checks: back to standing (
 ## Gotchas
 
 - The docs define the skill contract; code follows [contract.md](../contract/docs/contract.md) and [skills.md](docs/skills.md), not the other way round.
-- `SKILL.md` frontmatter and body are fixed texts: any wording change changes the catalog, the registry hash and `catalog.txt`, and makes runs incomparable. Regenerate with `--update-golden` and review the diff ([skills.md](docs/skills.md#catalog-and-registry-hash)).
+- `SKILL.md` frontmatter and body and the `skill.toml` params are fixed texts: any wording change changes the catalog, the registry hash and `catalog.txt`, and makes runs incomparable. Regenerate with `--update-golden` and review the diff ([skills.md](docs/skills.md#catalog-and-registry-hash)).
 - The `SKILL.md` body is model-facing and parsed against a fixed section template with a length cap; human notes go in the docs, never in a `SKILL.md` ([contract.md](../contract/docs/contract.md#skillmd-body)).
 - An agent never runs a skill on the real backend: no `--backend real`, no `robot.backend = "real"`, no `--run-robot` ([safety.md](../docs/safety.md#supervised-operation-rules)).
 - Mark robot facts not yet checked on the robot as *unverified*. Checklist results go only in [robot.md](../services/robot/docs/robot.md#results), and only from a supervised session reported by a person.

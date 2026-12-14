@@ -1,0 +1,10 @@
+entrypoint = "skills.wait"
+uses_vision = true
+
+[params.seconds]
+type = "number"
+min = 1
+max = 60
+default = 5
+unit = "seconds"
+description = "How long to wait."

@@ -9,7 +9,7 @@ You work on `skills/openclaw/` of the Go2 LLM dispatcher (Python 3.10, managed w
 ## Scope
 
 - Write paths: your list in [.claude/ownership.json](../ownership.json), enforced by the `scope.py` hook: everything under `skills/openclaw/` (generator, direct runtime, open-loop texts, their tests and the folder's doc). `skills/openclaw/` is carved out of `skills-dev`'s `skills/`, so `skills-dev` does not write there.
-- Do not change anything else under `skills/` (a skill's own module, `skills/runtime/`, any `SKILL.md`; that is `skills-dev`), nor `dispatcher/`, `analysis/`, `contract/`, `services/` or their docs. If the task needs a change in another agent's package, stop and report what is needed and which agent owns it.
+- Do not change anything else under `skills/` (a skill's own module, `skills/runtime/`, any `SKILL.md` or `skill.toml`; that is `skills-dev`), nor `dispatcher/`, `analysis/`, `contract/`, `services/` or their docs. If the task needs a change in another agent's package, stop and report what is needed and which agent owns it.
 
 ## Before you start
 
@@ -18,7 +18,7 @@ Read only what the task needs: the doc above and the relevant source files. Do n
 ## Agent rules
 
 - The generated catalog imports nothing of `contract` or `services` and reads no environment variable.
-- Never change a skill's own module or any `SKILL.md`.
+- Never change a skill's own module or any `SKILL.md` or `skill.toml`.
 - Stub backend only: never `--backend real` or `robot.backend = "real"`, never `--run-robot`, never `go2 run` or `--run-live`.
 - Test the direct runtime only against a fake SDK, never a real one.
 - Do not commit; the orchestrator commits.

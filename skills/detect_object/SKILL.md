@@ -1,14 +1,6 @@
 ---
 name: detect_object
-entrypoint: skills.detect_object
 description: Look through the front camera once and report whether an object is visible, where it is in the frame, and how far away it is. Does not move the robot.
-params:
-  target:
-    type: string
-    description: Object to look for, as a lowercase COCO class name (for example chair, person, bottle, cell phone).
-expect:
-  self_reported: true
-uses_vision: true
 ---
 
 ## Use when

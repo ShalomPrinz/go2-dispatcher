@@ -39,7 +39,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["dispatcher", "skills", "contract", "services", "analysis"]
-exclude = ["dispatcher/docs", "dispatcher/tests", "skills/docs", "skills/tests", "skills/openclaw/docs", "skills/openclaw/tests", "skills/*/SKILL.md", "contract/docs", "contract/tests", "services/robot/docs", "services/robot/tests", "services/vision/docs", "services/vision/tests", "services/backend/docs", "services/backend/tests", "analysis/docs", "analysis/tests"]
+exclude = ["dispatcher/docs", "dispatcher/tests", "skills/docs", "skills/tests", "skills/openclaw/docs", "skills/openclaw/tests", "skills/*/SKILL.md", "skills/*/skill.toml", "contract/docs", "contract/tests", "services/robot/docs", "services/robot/tests", "services/vision/docs", "services/vision/tests", "services/backend/docs", "services/backend/tests", "analysis/docs", "analysis/tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["dispatcher/tests", "skills/tests", "skills/openclaw/tests", "contract/tests", "services/robot/tests", "services/vision/tests", "services/backend/tests", "analysis/tests", "tests", ".claude/hooks/tests", ".claude/scripts/tests"]
@@ -232,17 +232,17 @@ source_modules = ["contract"]
 forbidden_modules = ["skills", "dispatcher", "services", "analysis", "tests"]
 
 [[tool.importlinter.contracts]]
-name = "Contract imports neither pydantic nor yaml, except the SKILL.md parser"
+name = "Contract imports neither pydantic nor yaml, except the skill manifest parser"
 type = "forbidden"
 source_modules = ["contract"]
 forbidden_modules = ["pydantic", "yaml"]
 ignore_imports = [
-  "contract.manifest -> pydantic",   # the SKILL.md parser runs in the dispatcher only
+  "contract.manifest -> pydantic",   # the skill manifest parser runs in the dispatcher only
   "contract.manifest -> yaml",       # same reason
 ]
 
 [[tool.importlinter.contracts]]
-name = "Only the dispatcher and skill tests import the SKILL.md parser"
+name = "Only the dispatcher and skill tests import the skill manifest parser"
 type = "protected"                      # the ignored imports above hide a chain through the parser; this closes it
 protected_modules = ["contract.manifest"]
 allowed_importers = ["dispatcher", "skills.tests", "contract.tests", "skills.openclaw"]

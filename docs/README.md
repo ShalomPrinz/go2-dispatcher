@@ -31,7 +31,7 @@ The `contract` package: what the dispatcher, the skills and the services agree o
 
 | Document | Owns |
 |---|---|
-| [contract.md](../contract/docs/contract.md) | The skill contract: `SKILL.md` format (frontmatter, expectations and preconditions, body), invocation and the process environment, the common response schema, error codes, policies (timeout and motion cost), the shared wire framing, backend selection, the process helpers and shared constants. |
+| [contract.md](../contract/docs/contract.md) | The skill contract: skill files (`SKILL.md` frontmatter and body, `skill.toml`, expectations and preconditions), invocation and the process environment, the common response schema, error codes, policies (timeout and motion cost), the shared wire framing, backend selection, the process helpers and shared constants. |
 
 ### Dispatcher (`dispatcher/docs/`)
 
