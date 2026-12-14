@@ -41,6 +41,7 @@ MOTION_S = {
     "stand": lambda p: stand_skill.SETTLE_S,
     "stretch": lambda p: stretch_skill.SETTLE_S,
     "detect_object": lambda p: 0.0,
+    "wait": lambda p: p["seconds"],
 }
 
 

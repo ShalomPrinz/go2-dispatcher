@@ -1,5 +1,5 @@
 """Skill runtime (skills/docs/skills.md). The package is the interface a skill module imports: the result type,
-error codes, shared constants and the motion and vision calls. run_skill, the motion and vision helpers and the
+error codes, shared constants and the motion, vision and wait calls. run_skill, the motion and vision helpers and the
 stub's skill faults are its submodules."""
 
 from contract.constants import YAW_SIGN
@@ -8,6 +8,7 @@ from contract.schema import ErrorCode
 from contract.vision import COCO_CLASSES
 from skills.runtime.motion import Velocity, actions, move_toward, single_action
 from skills.runtime.vision import Detection, VisionError, detect
+from skills.runtime.wake import wait
 
 __all__ = [
     "COCO_CLASSES",
@@ -21,4 +22,5 @@ __all__ = [
     "detect",
     "move_toward",
     "single_action",
+    "wait",
 ]

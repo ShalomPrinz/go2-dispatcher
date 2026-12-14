@@ -82,6 +82,7 @@ class Executor:
         timeout_s: float,
         remaining_task_s: float,
         stop_event: threading.Event,
+        wake_on: Sequence[tuple[str, float | None]] = (),
     ) -> ExecResult:
         if skill.uses_vision:  # the wait counts against the task, not the step
             remaining_task_s -= self.vision.ensure_ready(stop_event, remaining_task_s)
@@ -101,7 +102,7 @@ class Executor:
                 duration_ms=_ms(t0),
             )
         skill_fault = fault if fault in SKILL_FAULTS else None
-        proc = SkillProcess(skill.entrypoint, params, self._env.for_skill(skill_fault, token), self._cwd)
+        proc = SkillProcess(skill.entrypoint, params, self._env.for_skill(skill_fault, token, wake_on), self._cwd)
         self._switch.register(proc)
 
         lost: str | None = None  # why the service counts as lost, once it does

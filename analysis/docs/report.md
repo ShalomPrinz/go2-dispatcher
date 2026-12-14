@@ -44,7 +44,7 @@ The per-call target is 4 s (`TARGET_CALL_MS`), the advisor's. **The primary read
 | Tokens `in equiv` | median per call of the uncached-equivalent input: for `anthropic`, `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` with a null or absent cache field as 0, per `llm_response.usage` ([run-log.md](../../dispatcher/docs/run-log.md#llm_response)); for `openrouter`, `prompt_tokens`, so both input columns are equal. Logs from before caching have equal columns. The nested `cache_creation` is not added, it repeats the writes. The token comparison between rows uses `in equiv` |
 | Calls without a response | requests that ended in `llm_error` or `llm_interrupted`: counted on their own line, in no row, because they have no `total_ms`. Their time falls under `other` |
 | Task duration | `task_end.duration_ms` |
-| Motion skill | a skill that physically moves the robot, by name ([below](#skill-lists)), not by budget cost: `sit` and `stretch` have zero `motion_cost` and still move it. `detect_object` is stationary. A skill in neither list counts as non-motion and the report names it in a warning |
+| Motion skill | a skill that physically moves the robot, by name ([below](#skill-lists)), not by budget cost: `sit` and `stretch` have zero `motion_cost` and still move it. `detect_object` and `wait` are stationary. A skill in neither list counts as non-motion and the report names it in a warning |
 | First motion | `t_mono_ms` of the task's first `step_start` of a motion skill. Tasks with no motion are left out and counted |
 | Model wait | sum of `total_ms` over the task's responses |
 | Calls, replans, infra retries per task | `llm_response` records; `llm_request` with `plan_complete`, `checkpoint`, `failure` or `watch_hit`; `llm_retry` records |
@@ -55,7 +55,7 @@ A task is measured only when its log has `task_start`, `task_end`, at least one 
 
 ## Skill lists
 
-`MOTION_SKILLS` (`walk`, `turn`, `sit`, `stretch`, `stand`) and `STATIONARY_SKILLS` (`detect_object`) are the default lists for the built-in skills, matched against `ref.skill`, which every log with `ref` holds. They are a documented default, not read from the registry at report time ([below](#design-decisions)). A test, `test_skill_sets_match_the_catalog`, checks them against each built-in skill's `moves` declaration in its `SKILL.md`, which the registry checks against the skill's `POLICY` ([contract.md](../../contract/docs/contract.md)), so a built-in skill added without being classified fails the suite. A study with another skill set extends the lists.
+`MOTION_SKILLS` (`walk`, `turn`, `sit`, `stretch`, `stand`) and `STATIONARY_SKILLS` (`detect_object`, `wait`) are the default lists for the built-in skills, matched against `ref.skill`, which every log with `ref` holds. They are a documented default, not read from the registry at report time ([below](#design-decisions)). A test, `test_skill_sets_match_the_catalog`, checks them against each built-in skill's `moves` declaration in its `SKILL.md`, which the registry checks against the skill's `POLICY` ([contract.md](../../contract/docs/contract.md)), so a built-in skill added without being classified fails the suite. A study with another skill set extends the lists.
 
 ## Design decisions
 

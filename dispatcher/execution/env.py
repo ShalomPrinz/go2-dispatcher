@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 
 from contract.env import child_env
 
@@ -16,15 +17,19 @@ class ChildEnv:
     def __init__(self, cfg: Config):
         self._cfg = cfg
 
-    def for_skill(self, fault: str | None, lease_token: str) -> dict[str, str]:
-        """A skill process: its skill fault, if any, and the step's lease token."""
-        return self._build(fault, lease_token)
+    def for_skill(
+        self, fault: str | None, lease_token: str, wake_on: Sequence[tuple[str, float | None]] = ()
+    ) -> dict[str, str]:
+        """A skill process: its skill fault, if any, the step's lease token and its wake_on entries."""
+        return self._build(fault, lease_token, wake_on)
 
     def for_service(self) -> dict[str, str]:
         """A service or utility process: no fault, no lease token."""
         return self._build(None, None)
 
-    def _build(self, fault: str | None, lease_token: str | None) -> dict[str, str]:
+    def _build(
+        self, fault: str | None, lease_token: str | None, wake_on: Sequence[tuple[str, float | None]] = ()
+    ) -> dict[str, str]:
         cfg = self._cfg
         return child_env(
             {k: v for k, v in os.environ.items() if k not in SECRET_ENV},
@@ -38,4 +43,5 @@ class ChildEnv:
             log_dir=cfg.log.dir,
             fault=fault,
             lease_token=lease_token,
+            wake_on=wake_on,
         )

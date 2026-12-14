@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 BACKEND = "GO2_BACKEND"
@@ -19,6 +19,7 @@ PARENT_PID = "GO2_PARENT_PID"
 VISION_SOCKET = "GO2_VISION_SOCKET"
 ROBOT_SOCKET = "GO2_ROBOT_SOCKET"
 LEASE_TOKEN = "GO2_LEASE_TOKEN"
+WAKE_ON = "GO2_WAKE_ON"
 
 
 def vision_socket_path(parent_pid: int) -> str:
@@ -49,10 +50,11 @@ def child_env(
     log_dir: str | Path,
     fault: str | None = None,
     lease_token: str | None = None,
+    wake_on: Sequence[tuple[str, float | None]] = (),
 ) -> dict[str, str]:
-    """``base`` plus the contract variables; ``GO2_STUB_FAULT`` and ``GO2_LEASE_TOKEN`` are set only from
-    ``fault`` and ``lease_token``, never inherited."""
-    env = {k: v for k, v in base.items() if k not in (STUB_FAULT, LEASE_TOKEN)}
+    """``base`` plus the contract variables; ``GO2_STUB_FAULT``, ``GO2_LEASE_TOKEN`` and ``GO2_WAKE_ON`` are set only
+    from ``fault``, ``lease_token`` and ``wake_on`` (class, within_m pairs), never inherited."""
+    env = {k: v for k, v in base.items() if k not in (STUB_FAULT, LEASE_TOKEN, WAKE_ON)}
     env.update(
         {
             "PYTHONUNBUFFERED": "1",
@@ -71,4 +73,6 @@ def child_env(
         env[STUB_FAULT] = fault
     if lease_token:
         env[LEASE_TOKEN] = lease_token
+    if wake_on:
+        env[WAKE_ON] = json.dumps([{"class": c, "within_m": w} for c, w in wake_on])
     return env

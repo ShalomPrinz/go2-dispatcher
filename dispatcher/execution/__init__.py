@@ -30,6 +30,7 @@ class SkillExecutor(Protocol):
         timeout_s: float,
         remaining_task_s: float,
         stop_event: threading.Event,
+        wake_on: Sequence[tuple[str, float | None]] = (),
     ) -> ExecResult: ...
 
     def kill_current(self, cause: StopCause) -> bool: ...

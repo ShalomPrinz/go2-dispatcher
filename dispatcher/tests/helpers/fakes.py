@@ -191,6 +191,7 @@ class FakeExecutor:
         timeout_s: float,
         remaining_task_s: float,
         stop_event: threading.Event,
+        wake_on: Sequence[tuple[str, float | None]] = (),
     ) -> ExecResult:
         call = {
             "skill": skill.name,
@@ -199,6 +200,7 @@ class FakeExecutor:
             "timeout_s": timeout_s,
             "remaining_task_s": remaining_task_s,
             "stop_event": stop_event,
+            "wake_on": list(wake_on),
         }
         n = len(self.runs)
         self.runs.append(call)

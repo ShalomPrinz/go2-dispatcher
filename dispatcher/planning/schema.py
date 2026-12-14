@@ -12,6 +12,16 @@ TOOL_NAME = "submit_plan"
 TOOL_REQUIRED = ["status", "steps"]
 STEP_REQUIRED = ["skill", "params"]
 
+_CLASS_ENTRY = {  # one stop_on or wake_on entry
+    "type": "object",
+    "properties": {
+        "class": {"type": "string", "description": "COCO class name."},
+        "within_m": {"type": "number", "exclusiveMinimum": 0},
+    },
+    "required": ["class"],
+    "additionalProperties": False,
+}
+
 
 def plan_tool_schema(horizon: int) -> dict:
     """The hand-written submit_plan tool definition, with ``maxItems = horizon``."""
@@ -43,15 +53,15 @@ def plan_tool_schema(horizon: int) -> dict:
                                 "when an entry is seen; watched too. With within_m, only when seen at distance_m "
                                 f"<= within_m. Its classes, then watch: the first {MAX_WATCH_CLASSES} distinct "
                                 "classes are used.",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "class": {"type": "string", "description": "COCO class name."},
-                                        "within_m": {"type": "number", "exclusiveMinimum": 0},
-                                    },
-                                    "required": ["class"],
-                                    "additionalProperties": False,
-                                },
+                                "items": _CLASS_ENTRY,
+                            },
+                            "wake_on": {
+                                "type": "array",
+                                "description": "Optional, wait steps only. Checked about once a second during the "
+                                "wait; the first entry seen ends the wait early and the plan goes on. With within_m, "
+                                f"only when seen at distance_m <= within_m. The first {MAX_WATCH_CLASSES} distinct "
+                                "classes are used.",
+                                "items": _CLASS_ENTRY,
                             },
                         },
                         "required": list(STEP_REQUIRED),

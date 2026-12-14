@@ -1,4 +1,4 @@
-"""The six skills on the stub backend, with the robot service and an armed lease: contract, stub behaviour,
+"""The seven skills on the stub backend, with the robot service and an armed lease: contract, stub behaviour,
 faults, orphan watchdog (contract/docs/contract.md, skills/docs/skills.md, tests/docs/testing.md)."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from contract import faults
+from contract.env import WAKE_ON
 from contract.schema import SkillResponse
 from services.backend import stub_state
 from services.robot.backends import sim
@@ -32,6 +33,7 @@ VALID = {
     "stand": {},
     "stretch": {},
     "detect_object": {"target": "chair"},
+    "wait": {"seconds": 1},
 }
 SKILLS = list(VALID)
 
@@ -280,6 +282,20 @@ def test_detect_follows_the_pose(tmp_path):
     assert (obs["target"], obs["object_found"]) == ("chair", True)
     assert obs["angle_deg"] == pytest.approx(27.5, abs=0.2)  # outside the ±20° dead zone; + is left
     assert obs["distance_m"] == pytest.approx(0.9, abs=0.05)  # lens 0.32 m ahead of the body, chair 1.2 m ahead
+
+
+def test_wait_wakes_on_a_seen_object(tmp_path):
+    """A wake set ends the wait at the first check that meets an entry; one that is not met waits to the end."""
+    world = stub_env(tmp_path, objects={"person": {"x": 2.0, "y": 0.0}})
+    wake = [{"class": "chair", "within_m": None}, {"class": "person", "within_m": 1.0}]
+    with vision.running(world) as env:
+        missed = run_ok("wait", {"seconds": 2}, {**env, WAKE_ON: json.dumps(wake)}).observations
+        wake[1]["within_m"] = None
+        woke = run_ok("wait", {"seconds": 30}, {**env, WAKE_ON: json.dumps(wake)}).observations
+    assert missed["woke_on"] is None and missed["waited_s"] == pytest.approx(2.0, abs=0.2)
+    assert (missed["wake_checks"], missed["wake_failed"]) == (2, 0)  # one check a second
+    assert (woke["woke_on"], woke["wake_checks"], woke["wake_failed"]) == ("person", 1, 0)
+    assert woke["waited_s"] < 2 and woke["distance_m"] == pytest.approx(1.68, abs=0.05)
 
 
 def test_detect_not_found_is_ok(tmp_path):

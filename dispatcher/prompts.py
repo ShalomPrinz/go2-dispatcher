@@ -48,6 +48,8 @@ __all__ = [
     "WATCH_ONLY_PLAN",
     "STOP_ON_MOVE_ONLY",
     "STOP_ON_KEY",
+    "WAKE_ON_WAIT_ONLY",
+    "WAKE_ON_KEY",
     "UNKNOWN_CLASS",
     "UNKNOWN_CLASS_SUGGEST",
     "UNKNOWN_SKILL",
@@ -79,6 +81,7 @@ __all__ = [
     "STOP_HIT_WITHIN",
     "STOP_HIT_NO_DISTANCE",
     "CALL_STOP_ON",
+    "CALL_WAKE_ON",
     "STOP_ON_WITHIN",
     "STOP_ON_SEPARATOR",
     "VERIFICATION_FAILED",
@@ -110,6 +113,7 @@ Rules:
 - replan_after N: stop after step N and call you again before running the rest. Use it when later steps depend on what earlier steps find. Omit it to run the whole plan.
 - watch: optional list of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m.
 - stop_on: optional, on a turn or walk step only: a list of {{"class": COCO name, "within_m": optional metres}}, watched after that step. An entry that is seen, and with within_m seen at distance_m <= within_m (calibrated for 1-4 m), ends the plan there and you are called again; the remaining steps are dropped. At most {max_watch} classes are watched after a step: its stop_on first, then watch.
+- wake_on: optional, on a wait step only: a list of {{"class": COCO name, "within_m": optional metres}}, checked about once a second during the wait. The first entry seen ends the wait early, and the plan goes on with the next step; the step shows woke_on with that object's angle_deg and distance_m. Set replan_after on the wait step to plan from what woke it.
 - To search for or approach an object, plan several turns or walks with watch or stop_on rather than a detect_object step after each move.
 - If a step fails, the rest of that plan is abandoned and you are called again with the failure.
 - The motion budget limits total travel and total rotation for this task. A plan that would exceed it is rejected before any step runs.
@@ -220,6 +224,8 @@ REPLAN_OUT_OF_RANGE = "replan_after must be between 1 and {n}"
 WATCH_ONLY_PLAN = "watch is only allowed with status PLAN"
 STOP_ON_MOVE_ONLY = "step {n} ({skill}): stop_on is only allowed on turn and walk steps"
 STOP_ON_KEY = "step {n} stop_on"  # the {key} of UNKNOWN_CLASS for a step's stop_on
+WAKE_ON_WAIT_ONLY = "step {n} ({skill}): wake_on is only allowed on wait steps"
+WAKE_ON_KEY = "step {n} wake_on"  # the {key} of UNKNOWN_CLASS for a step's wake_on
 UNKNOWN_CLASS = "{key}: '{name}' is not a COCO class"
 UNKNOWN_CLASS_SUGGEST = "{key}: '{name}' is not a COCO class; closest: {close}"
 
@@ -262,6 +268,7 @@ STOP_HIT_WITHIN = "{target} at {distance} m (within_m {within_m})"
 STOP_HIT_NO_DISTANCE = "{target} with no distance"
 # a step's stop_on inside its call, after the params; entries joined with STOP_ON_SEPARATOR
 CALL_STOP_ON = "stop_on={items}"
+CALL_WAKE_ON = "wake_on={items}"  # a wait step's wake_on, formatted like stop_on
 STOP_ON_WITHIN = "{target} within {within_m} m"
 STOP_ON_SEPARATOR = ", "
 

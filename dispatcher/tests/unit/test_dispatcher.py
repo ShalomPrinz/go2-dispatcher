@@ -905,6 +905,29 @@ def test_watch_runs_after_ok_turn_and_walk_only_and_stop_on_ends_the_plan_only_o
     assert records(o, "plan")[0]["watch_dropped"] == []
 
 
+def test_wake_on_goes_to_the_wait_step_and_the_plan_goes_on(tmp_path, registry):
+    woke = {"woke_on": "person", "angle_deg": 10.0, "distance_m": 1.5, "confidence": 0.9, "waited_s": 2.1}
+    executor = FakeExecutor(
+        [exec_result(skill="wait", observations={**woke, "wake_checks": 3, "wake_failed": 0}), exec_result()],
+        fresh=state("standing"),
+    )
+    entries = [{"class": "Person", "within_m": 2}, {"class": "person"}, {"class": "dog"}]
+    wait = PlanStep(skill="wait", params={}, wake_on=[StopOn.model_validate(e) for e in entries])
+    r = Rig(tmp_path, registry, [watch_plan(wait, walk(), watch=["dog"]), done()], executor=executor)
+    o = r.run()
+    assert reasons(o) == ["initial", "plan_complete"]  # a wake ends the wait, never the plan
+    assert [run["wake_on"] for run in executor.runs] == [[("person", 2.0), ("dog", None)], []]
+    assert executor.watched == [("dog",)]  # no watch after the wait; the walk's watch as before
+    assert (
+        "1. wait(seconds=5; wake_on=person within 2 m, dog) -> ok: woke_on=person, angle_deg=10, distance_m=1.5, "
+        "confidence=0.9, waited_s=2.1, wake_failed=0" in r.user(1)
+    )
+    assert records(o, "step_result")[0]["ref"]["wake_on"] == [
+        {"class": "person", "within_m": 2.0},
+        {"class": "dog", "within_m": None},
+    ]
+
+
 def test_stop_on_within_m_needs_a_distance_at_or_under_it(tmp_path, registry):
     def seen(d):
         return WatchResult(seen={"chair": Sighting(angle_deg=0.0, distance_m=d, confidence=0.9)}, duration_ms=1.0)

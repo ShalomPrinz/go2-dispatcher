@@ -35,7 +35,7 @@ Proposed by the advisor. Participants interact with the Go2 under several **skil
 
 Motivating paper: **OpenGo**, a parameterised skill library on a real Go2 ([references.md](references.md)). It found medium granularity (fixed execution functions with LLM-tunable parameters) to be the sweet spot. Low-level primitives are flexible but slow, context-hungry and accumulate errors; high-level macros are efficient but opaque and cannot adapt mid-execution.
 
-The current skill set (six skills) is the atomic tier. Other tiers are loaded as separate skill folders (`skills.dir`, [configuration.md](configuration.md)); building them is on the [roadmap](roadmap.md#future-ideas).
+The current skill set (seven skills) is the atomic tier. Other tiers are loaded as separate skill folders (`skills.dir`, [configuration.md](configuration.md)); building them is on the [roadmap](roadmap.md#future-ideas).
 
 The **planning horizon** (maximum steps per plan) is one config value. Horizon 1, k and "large" give one-step, batch and full-plan behaviour on the same code path.
 
@@ -86,7 +86,7 @@ What the logs imply for the baseline. Details of the harness are decided when it
 - **Tune the baseline.** Reduced tools rather than the full default profile, so the comparison is not against a strawman; the full tool profile would otherwise count against OpenClaw for avoidable reasons. The skill docs load OpenClaw's default way (names and descriptions in the prompt, the full `SKILL.md` read when needed), because the study compares how each system uses a catalog as an agent runtime normally loads it (user decision). Rejected: inlining the skill docs in the workspace prompt, which would hand OpenClaw a catalog prepared for it. Report what was tuned.
 - **Pin and log the settings** that move the numbers: tool profile, thinking level, session reset, heartbeat, cache retention and exec `yieldMs` (at 10,000 ms, skills longer than that return control while still running). The predecessor set almost none of these.
 - **Session policy.** A fresh session per task adds startup delay; a shared session grows the context and allows earlier tasks to affect later ones. Choose one, state it, and measure its effect on first motion.
-- **Multi-skill tasks.** Task time grows fastest here, and the logs have only 10 such tasks, so the task set needs more. Candidates: find three distinct objects and then take a posture; search for a hidden object within a radius; find a person, approach, wait and return; a 360° scan. Wait steps need a skill on both sides.
+- **Multi-skill tasks.** Task time grows fastest here, and the logs have only 10 such tasks, so the task set needs more. Candidates: find three distinct objects and then take a posture; search for a hidden object within a radius; find a person, approach, wait and return; a 360° scan. Both sides have `wait`; only this system can end a wait early on an object (`wake_on`).
 - **One clock on both systems.** The logs lack tool start events, physical motion, robot state, task outcome and retries. Skills write these themselves, so both systems are measured the same way, and a logging proxy covers retries.
 - **Horizon as a measure.** Log the steps committed per model call and the chain length on OpenClaw 2 with this project's skills, because nothing in OpenClaw sets a horizon and the old logs' counts do not carry over. This remains descriptive ([not a research question](#not-a-research-question)).
 - **Error and resubmission rules, set before running.** Decide how provider errors count and whether a resubmitted task is one task or two, since merging runs inflates task time.
@@ -114,7 +114,7 @@ OpenClaw 2 gets a standalone skill catalog generated from this project's `skills
 
 ## Current status
 
-- **v1 is implemented** and tested against the stub backend: the dispatcher loop, six skills, the stop path and limits, CLI and Telegram transports, and the run log.
+- **v1 is implemented** and tested against the stub backend: the dispatcher loop, seven skills, the stop path and limits, CLI and Telegram transports, and the run log.
 - **The real backend has run on the robot** in supervised runs with OpenRouter free models (logs in `logs/openrouter/real/`) and with Claude Sonnet 5.5 (`logs/anthropic/real/`). Robot-side values not yet measured by a run stay open in the supervised checklist in [robot.md](../services/robot/docs/robot.md).
 - **Both LLM requests have run on the live API**: Claude Sonnet 5.5 with `thinking: between_tools` and auto tool choice, and OpenRouter. The Claude prompt-caching request is not yet verified live. See [llm.md](../dispatcher/docs/llm.md#live-api-verification-status).
 - All numeric limits are starting values to be tuned from logs and robot runs.

@@ -70,7 +70,7 @@ def assert_registry_error(root: Path, path: Path, match: str | None = None) -> N
 
 def test_loads_real_skills_sorted():
     reg = Registry.load(SKILLS_DIR)
-    assert reg.names() == ["detect_object", "sit", "stand", "stretch", "turn", "walk"]
+    assert reg.names() == ["detect_object", "sit", "stand", "stretch", "turn", "wait", "walk"]
     walk = reg.get("walk")
     assert walk is not None and walk.entrypoint == "skills.walk"
     assert isinstance(walk.policy, SkillPolicy) and walk.policy.name == "walk"
@@ -220,7 +220,7 @@ def test_policy_name_mismatch(tmp_path):
 
 def test_real_skills_declarations():
     reg = Registry.load(SKILLS_DIR)
-    assert [n for n in reg.names() if reg[n].uses_vision] == ["detect_object"]
+    assert [n for n in reg.names() if reg[n].uses_vision] == ["detect_object", "wait"]
     assert [n for n in reg.names() if reg[n].moves] == ["sit", "stand", "stretch", "turn", "walk"]
 
 

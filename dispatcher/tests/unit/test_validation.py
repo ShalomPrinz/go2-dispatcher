@@ -145,3 +145,19 @@ def test_watch_and_stop_on_classes_checked_and_cut_to_the_limit():
     assert [e.name for e in first.stops] == list(first.targets)
     assert plan.watch_set(2).targets == ("tv", "dog") and plan.watch_set(2).stops == ()
     assert plan.watch_dropped() == [{"step": 1, "classes": ["cup", "tv"]}]
+
+
+def test_wake_on_only_on_wait_steps_with_coco_classes_cut_to_the_limit():
+    wake = [{"class": c} for c in ("person", "dog", "cat", "chair", "bed", "cup", "dogs")]
+    _, errors, kind = v(
+        {"status": "PLAN", "steps": [{**STEP, "wake_on": [{"class": "dog"}]}, {"skill": "wait", "wake_on": wake}]}
+    )
+    assert kind == "semantic"
+    assert errors == [
+        "step 1 (walk): wake_on is only allowed on wait steps",
+        "step 2 wake_on: 'dogs' is not a COCO class; closest: dog, hot dog",
+    ]
+    plan, errors, _ = v({"status": "PLAN", "steps": [{"skill": "wait", "wake_on": wake[:6]}]})
+    assert errors == [] and plan is not None and plan.watch_set(1).targets == ()
+    assert [e.name for e in plan.steps[0].wakes()] == ["person", "dog", "cat", "chair", "bed"]
+    assert plan.watch_dropped() == [{"step": 1, "classes": ["cup"]}]

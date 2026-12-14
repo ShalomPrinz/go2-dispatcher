@@ -15,19 +15,33 @@ PlanStatus = Literal["PLAN", "DONE", "ABORT", "ASK"]
 
 MAX_WATCH_CLASSES = 5  # classes in one watch request; the step's stop_on first, the rest dropped (tunable)
 WATCH_SKILLS = frozenset({"turn", "walk"})  # steps followed by the watch (dispatcher/docs/loop-and-context.md)
+WAKE_SKILLS = frozenset({"wait"})  # steps that take wake_on (dispatcher/docs/loop-and-context.md)
 
 
 class PlanStep(Model):
     skill: StrictStr
     params: dict[str, Any] = {}
     stop_on: list[StopOn] = []  # turn and walk only: classes that end the plan after this step
+    wake_on: list[StopOn] = []  # wait only: classes that end the wait early; the plan goes on
 
     def stops(self) -> dict[str, StopOn]:
         """The distinct ``stop_on`` entries by class, the first of each kept."""
-        out: dict[str, StopOn] = {}
-        for entry in self.stop_on:
-            out.setdefault(entry.name, entry)
-        return out
+        return _distinct(self.stop_on)
+
+    def wakes(self) -> list[StopOn]:
+        """The distinct ``wake_on`` entries, the first of each class kept, cut to ``MAX_WATCH_CLASSES``."""
+        return list(_distinct(self.wake_on).values())[:MAX_WATCH_CLASSES]
+
+    def wakes_dropped(self) -> list[str]:
+        """The distinct ``wake_on`` classes past ``MAX_WATCH_CLASSES``: never checked."""
+        return list(_distinct(self.wake_on))[MAX_WATCH_CLASSES:]
+
+
+def _distinct(entries: Sequence[StopOn]) -> dict[str, StopOn]:
+    out: dict[str, StopOn] = {}
+    for entry in entries:
+        out.setdefault(entry.name, entry)
+    return out
 
 
 class Plan(Model):
@@ -64,10 +78,10 @@ class Plan(Model):
         )
 
     def watch_dropped(self) -> list[dict[str, Any]]:
-        """Per watched step, the classes cut off past ``MAX_WATCH_CLASSES``, for the run log."""
+        """Per watched or woken step, the classes cut off past ``MAX_WATCH_CLASSES``, for the run log."""
         out: list[dict[str, Any]] = []
         for i in range(1, len(self.steps) + 1):
-            dropped = self.watch_set(i).dropped
+            dropped = self.watch_set(i).dropped or self.steps[i - 1].wakes_dropped()
             if dropped:
                 out.append({"step": i, "classes": list(dropped)})
         return out

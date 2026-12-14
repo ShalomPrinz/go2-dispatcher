@@ -29,6 +29,12 @@ turn: Turn in place to the left or right by an angle, then stop.
   Requires: The robot is standing. Fails while sitting.
   Effect: Turns in place at 2.0 rad/s until the measured heading has changed by the given angle, then stops. The position does not change.
   Limits: turned_deg reports the angle measured at the stop, which may differ from angle_deg by a few degrees, or be smaller if the turn hit its time limit. If the heading cannot be measured, the turn runs for the time the angle should take: closed_loop is false and turned_deg is null.
+wait: Stay in place without moving for a number of seconds.
+  - seconds (optional, default 5): number from 1 to 60 seconds. How long to wait.
+  Use when: The robot should pause where it is, for example to wait for someone or something.
+  Requires: None. Works sitting or standing.
+  Effect: Keeps the robot as it is, without moving, for the given time.
+  Limits: waited_s reports how long it waited.
 walk: Walk in a straight line forward, backward, or sideways by a distance, then stop.
   - direction (required): one of forward, backward, left, right. Direction of travel relative to the robot's current heading.
   - distance_m (optional, default 0.9): number from 0.1 to 3 metres. Distance to travel.

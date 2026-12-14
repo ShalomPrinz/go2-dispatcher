@@ -7,6 +7,7 @@ from .motion import actions, move_toward, single_action
 from .runner import run_skill
 from .values import COCO_CLASSES, YAW_SIGN
 from .vision import detect
+from .wait import wait
 
 __all__ = [
     "COCO_CLASSES",
@@ -21,4 +22,5 @@ __all__ = [
     "move_toward",
     "run_skill",
     "single_action",
+    "wait",
 ]

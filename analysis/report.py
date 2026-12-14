@@ -17,7 +17,7 @@ CALL_TYPES = ("initial", "plan_complete", "checkpoint", "failure", "watch_hit", 
 FIRST_CALL_TYPE = "initial"
 # default lists for the built-in skills (the report reads logs, not the registry); a test checks them against `moves`
 MOTION_SKILLS = frozenset({"walk", "turn", "sit", "stretch", "stand"})
-STATIONARY_SKILLS = frozenset({"detect_object"})
+STATIONARY_SKILLS = frozenset({"detect_object", "wait"})
 SKILL_SETS = SkillSets(MOTION_SKILLS, STATIONARY_SKILLS)
 DATE_ONLY_LEN = 10  # YYYY-MM-DD
 

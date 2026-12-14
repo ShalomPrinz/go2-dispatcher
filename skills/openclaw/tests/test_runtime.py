@@ -89,6 +89,13 @@ def test_sit_stand_stretch_run_their_actions(site: tuple[Path, Path], tmp_path: 
 
 
 @pytest.mark.integration
+def test_wait_is_a_plain_sleep_with_no_sdk_call(site: tuple[Path, Path], tmp_path: Path) -> None:
+    response, calls = _run(site, tmp_path / "log", "wait", {"seconds": 0.2})
+    assert response["status"] == "ok" and response["observations"] == {"waited_s": 0.2}
+    assert calls == []
+
+
+@pytest.mark.integration
 def test_detect_object_reads_one_frame_in_the_process(site: tuple[Path, Path], tmp_path: Path) -> None:
     response, _ = _run(site, tmp_path / "log", "detect_object", {"target": "person"})
     assert response["status"] == "ok", response["error"]

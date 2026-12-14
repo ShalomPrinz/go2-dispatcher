@@ -540,6 +540,7 @@ class Dispatcher:
                 skill=step.skill,
                 params=pre.filled[i - 1],
                 stop_on=list(step.stops().values()),
+                wake_on=step.wakes(),
             )
             self._check_precondition(t, ref)
             watch = plan.watch_set(i)
@@ -593,6 +594,7 @@ class Dispatcher:
                 timeout_s=dispatch.timeout_s,
                 remaining_task_s=self._remaining_s(t),
                 stop_event=self._stop_event,
+                wake_on=[(e.name, e.within_m) for e in ref.wake_on],
             )
 
         check = verify(desc.expect, params, ex.response, ok=ex.outcome == "ok")

@@ -166,7 +166,8 @@ def lower_class(name: Any) -> Any:
 
 
 class StopOn(Model):
-    """One ``stop_on`` entry of a step: ``{"class": ..., "within_m": ...}`` (dispatcher/docs/loop-and-context.md)."""
+    """One ``stop_on`` or ``wake_on`` entry of a step: ``{"class": ..., "within_m": ...}``
+    (dispatcher/docs/loop-and-context.md)."""
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
@@ -189,6 +190,7 @@ class StepRef(Model):
     skill: str
     params: dict[str, Any]  # filled + normalised; raw as received for a bounds rejection
     stop_on: list[StopOn] = []  # the plan step's distinct stop_on entries
+    wake_on: list[StopOn] = []  # the plan step's wake_on entries as checked: distinct, cut to MAX_WATCH_CLASSES
 
 
 Verdict = Literal["verified", "failed", "unverified", "unavailable"]

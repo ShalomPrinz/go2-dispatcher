@@ -78,15 +78,25 @@ def format_params(skill: str, params: dict[str, Any], registry: Registry) -> str
     return _pairs(declared + extra)
 
 
-def format_call(skill: str, params: dict[str, Any], registry: Registry, stop_on: Sequence[StopOn] = ()) -> str:
-    """``skill(params)``, with the step's ``stop_on`` after the params (dispatcher/docs/loop-and-context.md)."""
+def format_call(
+    skill: str,
+    params: dict[str, Any],
+    registry: Registry,
+    stop_on: Sequence[StopOn] = (),
+    wake_on: Sequence[StopOn] = (),
+) -> str:
+    """``skill(params)``, with the step's ``stop_on`` or ``wake_on`` after the params
+    (dispatcher/docs/loop-and-context.md)."""
     parts = [format_params(skill, params, registry)]
-    if stop_on:
-        items = (
-            e.name if e.within_m is None else prompts.STOP_ON_WITHIN.format(target=e.name, within_m=_num(e.within_m))
-            for e in stop_on
-        )
-        parts.append(prompts.CALL_STOP_ON.format(items=prompts.STOP_ON_SEPARATOR.join(items)))
+    for template, entries in ((prompts.CALL_STOP_ON, stop_on), (prompts.CALL_WAKE_ON, wake_on)):
+        if entries:
+            items = (
+                e.name
+                if e.within_m is None
+                else prompts.STOP_ON_WITHIN.format(target=e.name, within_m=_num(e.within_m))
+                for e in entries
+            )
+            parts.append(template.format(items=prompts.STOP_ON_SEPARATOR.join(items)))
     return f"{skill}({'; '.join(p for p in parts if p)})"
 
 
@@ -124,7 +134,7 @@ def fault_note(sr: StepResult) -> str | None:
 def render_step(sr: StepResult, registry: Registry, *, numbered: bool) -> str:
     """One line for a recorded step. ``numbered=False`` drops the ``{index}. `` prefix.
     Never includes stderr or tracebacks."""
-    call = format_call(sr.ref.skill, sr.ref.params, registry, sr.ref.stop_on)
+    call = format_call(sr.ref.skill, sr.ref.params, registry, sr.ref.stop_on, sr.ref.wake_on)
     if sr.outcome in NOT_DISPATCHED_OUTCOMES or sr.dispatch is None:
         return f"{prompts.NOT_DISPATCHED_PREFIX}{call} -> {_failure_text(sr)}"
     if sr.outcome == "ok":
