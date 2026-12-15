@@ -1,10 +1,6 @@
 ---
 name: stand
-entrypoint: skills.stand
 description: Stand the robot up from sitting or lying down, ready to move.
-expect:
-  posture: standing
-moves: true
 ---
 
 ## Use when

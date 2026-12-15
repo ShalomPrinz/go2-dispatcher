@@ -35,6 +35,6 @@ uv run pytest --run-robot                      # real Go2; supervised session on
 - Options live in `tests/pytest_plugin.py`, loaded by `addopts`, not a root `conftest.py`, so they work for any subset ([testing.md](docs/testing.md#design-decisions)).
 - Package unit tests live in `dispatcher/tests/`, `skills/tests/`, `services/robot/tests/`, `services/vision/tests/`, `services/backend/tests/` and `contract/tests/`; anything spawning subprocesses or needing more than its package may import goes in root `tests/integration/`. Package tests follow the package's import contracts; `contract/tests/` imports only `contract` ([testing.md](docs/testing.md#layout)).
 - `tests/helpers/` imports no project package (a contract checks it); helpers that need `dispatcher` live in `tests/integration/` ([testing.md](docs/testing.md#helpers)).
-- Golden files change only with a behaviour change (fixed texts, renderer, `SKILL.md`), never to make a test pass. Regenerate, review the diff; it also changes the registry hash ([testing.md](docs/testing.md#golden-files)).
+- Golden files change only with a behaviour change (fixed texts, renderer, `SKILL.md`, `skill.toml` params), never to make a test pass. Regenerate, review the diff; it also changes the registry hash ([testing.md](docs/testing.md#golden-files)).
 - CI runs the format check, lint, `lint-imports` and the default suite ([testing.md](docs/testing.md#design-decisions)).
 - A change to how tests run (flags, markers, helpers, layout, CI) updates [testing.md](docs/testing.md) in the same change.

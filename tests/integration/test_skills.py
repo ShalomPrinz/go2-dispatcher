@@ -110,7 +110,7 @@ def modules(package):
             found += modules(name)
     return found
 
-# contract.manifest is the dispatcher-only SKILL.md parser; no skill process loads it
+# contract.manifest is the dispatcher-only skill manifest parser; no skill process loads it
 packages = ("skills", "services.robot", "services.vision", "services.backend", "contract")
 names = sorted(n for p in packages for n in modules(p) if n != "contract.manifest")
 buf = io.StringIO()

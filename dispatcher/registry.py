@@ -1,7 +1,8 @@
 """Skill registry: discovery, entrypoint, POLICY and declaration checks, catalog rendering, registry hash
 (contract/docs/contract.md, skills/docs/skills.md).
 
-SKILL.md parsing (frontmatter and body sections) and validation live in contract/manifest.py.
+Parsing and validation of a skill's SKILL.md (frontmatter, body sections) and skill.toml live in
+contract/manifest.py.
 """
 
 from __future__ import annotations
@@ -15,13 +16,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from contract.manifest import (
+    METADATA_FILE,
     SKILL_FILE,
     Expectation,
     ParamSpec,
     Precondition,
     SkillFileError,
     SkillSection,
-    parse_skill_file,
+    parse_skill,
 )
 from contract.policy import SETTINGS_MODULE, MotionCost, SkillPolicy
 from services.vision import client as vision_client
@@ -36,7 +38,7 @@ class SkillDescriptor:
     name: str
     entrypoint: str
     description: str
-    params: dict[str, ParamSpec]  # frontmatter order
+    params: dict[str, ParamSpec]  # skill.toml order
     sections: tuple[SkillSection, ...]  # SKILL.md body, template order
     policy: SkillPolicy
     expect: Expectation | None = None  # goal verification; None: unverified (dispatcher/docs/loop-and-context.md)
@@ -73,14 +75,14 @@ def _calls_vision(entrypoint: str) -> bool:
 
 
 def _load_skill(folder: Path) -> SkillDescriptor:
-    path = folder / SKILL_FILE
     try:
-        fm = parse_skill_file(path)
+        fm = parse_skill(folder)
     except SkillFileError as e:  # same message; transports handle only RegistryError
         raise RegistryError(str(e)) from None
     name, entrypoint = fm.name, fm.entrypoint
     if name != folder.name:
-        raise RegistryError(f"{path}: name '{name}' does not match folder name '{folder.name}'")
+        raise RegistryError(f"{folder / SKILL_FILE}: name '{name}' does not match folder name '{folder.name}'")
+    path = folder / METADATA_FILE  # the checks below are of skill.toml's declarations
 
     try:
         importlib.import_module(entrypoint)
@@ -99,7 +101,7 @@ def _load_skill(folder: Path) -> SkillDescriptor:
     if not isinstance(policy, SkillPolicy):
         raise RegistryError(f"{path}: {settings}.POLICY is not a SkillPolicy")
     if policy.name != name:
-        raise RegistryError(f"{path}: POLICY.name '{policy.name}' does not match name '{name}'")
+        raise RegistryError(f"{folder / SKILL_FILE}: POLICY.name '{policy.name}' does not match name '{name}'")
 
     uses_vision, moves = bool(fm.uses_vision), bool(fm.moves)
     calls_vision = _calls_vision(entrypoint)
@@ -109,7 +111,7 @@ def _load_skill(folder: Path) -> SkillDescriptor:
             f"{path}: uses_vision is {str(uses_vision).lower()} but '{entrypoint}' {found} {vision_client.__name__}"
         )
     if policy.cost != MotionCost() and not moves:  # a callable cost counts as motion
-        raise RegistryError(f"{path}: {settings}.POLICY has a motion cost but the skill does not declare moves: true")
+        raise RegistryError(f"{path}: {settings}.POLICY has a motion cost but the skill does not declare moves = true")
 
     return SkillDescriptor(
         name=name,

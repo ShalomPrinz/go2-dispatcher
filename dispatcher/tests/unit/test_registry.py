@@ -21,14 +21,13 @@ GOLDEN_CATALOG = REPO_ROOT / "dispatcher" / "tests" / "golden" / "catalog.txt"
 SKILL_MODULES = "dispatcher.tests.helpers.skill_modules"
 GOOD_ENTRY = f"{SKILL_MODULES}.good"
 
-GOOD_PARAMS = """params:
-  speed:
-    type: number
-    min: 1
-    max: 5
-    default: 2
-    unit: m/s
-    description: How fast.
+GOOD_PARAMS = """[params.speed]
+type = "number"
+min = 1
+max = 5
+default = 2
+unit = "m/s"
+description = "How fast."
 """
 
 GOOD_BODY = "## Use when\nNever.\n\n## Requires\nNone.\n\n## Effect\nNone.\n\n## Limits\nNone.\n"
@@ -37,23 +36,20 @@ GOOD_BODY = "## Use when\nNever.\n\n## Requires\nNone.\n\n## Effect\nNone.\n\n##
 def write_skill(
     root: Path,
     folder: str,
-    frontmatter: str,
+    meta: str,
     *,
     name: str | None = None,
     entrypoint: str = GOOD_ENTRY,
     body: str = GOOD_BODY,
-    raw: bool = False,
 ) -> Path:
-    """Write ``root/folder/SKILL.md``. Unless ``raw``, name/entrypoint/description and ``body`` are added."""
+    """Write ``root/folder/SKILL.md`` (name, description, ``body``) and ``root/folder/skill.toml`` (entrypoint, then
+    ``meta``); return the skill.toml path."""
     d = root / folder
     d.mkdir(parents=True, exist_ok=True)
-    path = d / "SKILL.md"
-    if raw:
-        text = frontmatter
-    else:
-        head = f"name: {name if name is not None else folder}\nentrypoint: {entrypoint}\ndescription: A demo skill.\n"
-        text = f"---\n{head}{frontmatter}---\n\n{body}"
-    path.write_text(text, encoding="utf-8")
+    doc = f"---\nname: {name if name is not None else folder}\ndescription: A demo skill.\n---\n\n{body}"
+    (d / "SKILL.md").write_text(doc, encoding="utf-8")
+    path = d / "skill.toml"
+    path.write_text(f'entrypoint = "{entrypoint}"\n{meta}', encoding="utf-8")
     return path
 
 
@@ -111,34 +107,38 @@ def test_catalog_rendering(tmp_path):
     write_skill(
         tmp_path,
         "demo",
-        """params:
-  a:
-    type: number
-    min: 1
-    unit: steps
-    description: A.
-  b:
-    type: number
-    max: 2.5
-    description: B.
-  c:
-    type: number
-    description: C.
-  d:
-    type: string
-    default: hi
-    description: D.
-  e:
-    type: enum
-    values: [x, y]
-    default: y
-    description: E.
-  f:
-    type: number
-    min: 0
-    max: 10
-    default: 3
-    description: F.
+        """[params.a]
+type = "number"
+min = 1
+unit = "steps"
+description = "A."
+
+[params.b]
+type = "number"
+max = 2.5
+description = "B."
+
+[params.c]
+type = "number"
+description = "C."
+
+[params.d]
+type = "string"
+default = "hi"
+description = "D."
+
+[params.e]
+type = "enum"
+values = ["x", "y"]
+default = "y"
+description = "E."
+
+[params.f]
+type = "number"
+min = 0
+max = 10
+default = 3
+description = "F."
 """,
         body="## Use when\nAlways.\n\n## Requires\nStanding.\nNot sitting.\n\n## Effect\nNone.\n\n## Limits\nNone.\n",
     )
@@ -181,13 +181,13 @@ def test_missing_skills_dir(tmp_path):
 
 
 def test_unknown_key(tmp_path):
-    path = write_skill(tmp_path, "demo", "color: red\n")
+    path = write_skill(tmp_path, "demo", 'color = "red"\n')
     assert_registry_error(tmp_path, path, "color")
 
 
 def test_name_not_folder_name(tmp_path):
     path = write_skill(tmp_path, "demo", "", name="other")
-    assert_registry_error(tmp_path, path, "folder")
+    assert_registry_error(tmp_path, path.parent / "SKILL.md", "folder")
 
 
 def test_entrypoint_not_importable(tmp_path):
@@ -212,7 +212,7 @@ def test_policy_not_a_skill_policy(tmp_path):
 
 def test_policy_name_mismatch(tmp_path):
     path = write_skill(tmp_path, "demo", "", entrypoint=f"{SKILL_MODULES}.wrong_name")
-    assert_registry_error(tmp_path, path, "POLICY.name")
+    assert_registry_error(tmp_path, path.parent / "SKILL.md", "POLICY.name")
 
 
 # --- uses_vision and moves declarations (contract/docs/contract.md) ------------------
@@ -226,8 +226,8 @@ def test_real_skills_declarations():
 
 def test_declarations_match_the_module(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
-    write_skill(a, "demo", "uses_vision: true\n", entrypoint=f"{SKILL_MODULES}.vision")
-    write_skill(b, "demo", GOOD_PARAMS + "moves: true\n", entrypoint=f"{SKILL_MODULES}.moving")
+    write_skill(a, "demo", "uses_vision = true\n", entrypoint=f"{SKILL_MODULES}.vision")
+    write_skill(b, "demo", "moves = true\n" + GOOD_PARAMS, entrypoint=f"{SKILL_MODULES}.moving")
     looks, walks = Registry.load(a)["demo"], Registry.load(b)["demo"]
     assert (looks.uses_vision, looks.moves) == (True, False)
     assert (walks.uses_vision, walks.moves) == (False, True)
@@ -235,7 +235,7 @@ def test_declarations_match_the_module(tmp_path):
 
 def test_vision_call_in_a_submodule_of_the_entry_package(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
-    write_skill(a, "demo", "uses_vision: true\n", entrypoint=f"{SKILL_MODULES}.vision_pkg")
+    write_skill(a, "demo", "uses_vision = true\n", entrypoint=f"{SKILL_MODULES}.vision_pkg")
     path = write_skill(b, "demo", "", entrypoint=f"{SKILL_MODULES}.vision_pkg")
     assert Registry.load(a)["demo"].uses_vision
     assert_registry_error(b, path, "uses_vision is false")
@@ -247,7 +247,7 @@ def test_vision_call_through_a_function_of_another_module(tmp_path):
 
 
 def test_uses_vision_without_vision_call(tmp_path):
-    path = write_skill(tmp_path, "demo", "uses_vision: true\n")
+    path = write_skill(tmp_path, "demo", "uses_vision = true\n")
     assert_registry_error(tmp_path, path, "does not call services.vision.client")
 
 
@@ -258,4 +258,4 @@ def test_vision_call_without_uses_vision(tmp_path):
 
 def test_motion_cost_without_moves(tmp_path):
     path = write_skill(tmp_path, "demo", GOOD_PARAMS, entrypoint=f"{SKILL_MODULES}.moving")
-    assert_registry_error(tmp_path, path, "moves: true")
+    assert_registry_error(tmp_path, path, "moves = true")

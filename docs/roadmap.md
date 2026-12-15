@@ -18,7 +18,7 @@ Implemented: every dispatched step gets fault detection, a step with outcome `ok
 Kept on purpose; do not remove them as dead code.
 
 - `state_before` / `state_after` on every skill response and `state_after` on every `StopMove`, including the robot's own `position` estimate when published.
-- Typed `expect` and `requires` keys in `SKILL.md` frontmatter, declared for every v1 skill and not rendered into the catalog; the dispatcher evaluates them for verdicts and preconditions ([contract.md](../contract/docs/contract.md#expectations-and-preconditions)).
+- Typed `expect` and `requires` keys in each skill's `skill.toml`, declared for every v1 skill and not rendered into the catalog; the dispatcher evaluates them for verdicts and preconditions ([contract.md](../contract/docs/contract.md#expectations-and-preconditions)).
 - A single posture rule, `derive_posture()` in `services/robot/backends/real.py`.
 - Stub robot faults (`fallen`, `stuck`, `rejected`) with the real sample's fields, which the fault-detection tests use ([service.md](../services/robot/docs/service.md#robot-faults)).
 - `skills.dir` is configurable, so other granularity tiers can be loaded.
@@ -64,7 +64,6 @@ Not scheduled.
 | Reduce latency to the 4 s target if Sonnet measures above it. | No latency work (prompt caching is on for cost, its latency effect not measured); `go2 report` measures against the target ([run-log.md](../dispatcher/docs/run-log.md#latency-report-go2-report)) | Student, after the Sonnet measurement |
 | How much does prompt caching save in practice? Cache hit rate, cost and latency per call are not measured; the savings in [llm.md](../dispatcher/docs/llm.md#design-decisions) are estimates. | Caching is on; every call logs its cache fields ([run-log.md](../dispatcher/docs/run-log.md#llm_response)) | Student, from the cache fields and latencies of the next live Anthropic runs against the uncached 2026-11-26 calls |
 | The system text in `prompts.py` names `walk` and `turn` in its obstacle-distance guidance (carrying distances through a plan's own turns and walks) and its `watch` rule, so a skill set with other names still sees those names. | Kept: changing the system text changes the registry hash, and only the built-in skill set is studied ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)) | dispatcher-dev, with a user decision, when a study needs another skill set |
-| Make `SKILL.md` files LLM-facing only, never parsed by the system, and move all data the system reads (entrypoint, declarations, `expect`, `requires`, ...) to a separate metadata file per skill (user request, not designed). | `SKILL.md` frontmatter carries that data and the registry parses it ([contract.md](../contract/docs/contract.md)) | User decision; then contract-dev, skills-dev and dispatcher-dev |
 | Every starting value: budgets, limits, timeouts, parameter ranges, settle waits, posture thresholds. | Marked *tunable* in [configuration.md](configuration.md) and the topic docs | Tune from logs and robot runs |
 
 ## Before experiments

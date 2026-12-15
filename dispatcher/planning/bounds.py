@@ -130,7 +130,7 @@ def check_step(step: PlanStep, registry: Registry) -> tuple[dict | None, list[st
         return None, violations
 
     filled: dict[str, Any] = {}
-    for p, spec in desc.params.items():  # frontmatter order
+    for p, spec in desc.params.items():  # skill.toml order
         filled[p] = typed[p] if p in typed else spec.default
     return filled, []
 

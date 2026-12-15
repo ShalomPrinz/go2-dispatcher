@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from contract.constants import YAW_SIGN
-from contract.manifest import ParamSpec, SkillFile, parse_skill_file
+from contract.manifest import SKILL_FILE, ParamSpec, SkillManifest, parse_skill
 from contract.vision import COCO_CLASSES
 from skills.openclaw.texts import OPEN_LOOP_SECTIONS
 
@@ -54,7 +54,7 @@ def generate(config_path: Path, out: Path, python: str = sys.executable) -> Path
     """Write the catalog into ``out`` (replaced if it holds a catalog) and return its skills folder, the one
     OpenClaw's skills.load.extraDirs points at; ``python`` is the interpreter the How to run lines name."""
     network_interface, weights = _read_config(config_path)
-    skills = [parse_skill_file(p) for p in sorted(SKILLS_DIR.glob("*/SKILL.md"))]
+    skills = [parse_skill(p.parent) for p in sorted(SKILLS_DIR.glob(f"*/{SKILL_FILE}"))]
     out = out.resolve()
     _clear(out)
     catalog = out / "skills"
@@ -94,7 +94,7 @@ def _clear(out: Path) -> None:
     shutil.rmtree(out)
 
 
-def _write_runtime(dest: Path, network_interface: str, weights: Path, skills: list[SkillFile]) -> None:
+def _write_runtime(dest: Path, network_interface: str, weights: Path, skills: list[SkillManifest]) -> None:
     shutil.copytree(OPENCLAW_DIR / "runtime", dest, ignore=shutil.ignore_patterns("__pycache__", *RUNTIME_SKIPPED))
     boxes = BOXES_PATH.read_text()
     if boxes.count(BOXES_IMPORT) != 1:
@@ -110,7 +110,7 @@ def _write_runtime(dest: Path, network_interface: str, weights: Path, skills: li
     }
     (dest / "values.py").write_text(
         '"""Values written in by skills.openclaw from the config file, contract, the robot and vision sources and '
-        'the SKILL.md files."""\n\n' + "".join(f"{name} = {value!r}\n" for name, value in values.items())
+        'the skill.toml files."""\n\n' + "".join(f"{name} = {value!r}\n" for name, value in values.items())
     )
 
 
@@ -134,12 +134,12 @@ def source_constants() -> dict[str, object]:
     return values
 
 
-def _move_limits(skill: SkillFile) -> dict[str, float]:
-    """The move limit of a moving skill: each number param's SKILL.md maximum (none for sit, stand, stretch)."""
+def _move_limits(skill: SkillManifest) -> dict[str, float]:
+    """The move limit of a moving skill: each number param's skill.toml maximum (none for sit, stand, stretch)."""
     return {name: spec.max for name, spec in skill.params.items() if spec.type == "number" and spec.max is not None}
 
 
-def _write_skill(dest: Path, skill: SkillFile, run: str) -> None:
+def _write_skill(dest: Path, skill: SkillManifest, run: str) -> None:
     dest.mkdir()
     (dest / "SKILL.md").write_text(skill_md(skill, run))
     shutil.copyfile(SKILLS_DIR / skill.name / "skill.py", dest / "skill.py")
@@ -150,7 +150,7 @@ def _write_skill(dest: Path, skill: SkillFile, run: str) -> None:
     )
 
 
-def skill_md(skill: SkillFile, run: str) -> str:
+def skill_md(skill: SkillManifest, run: str) -> str:
     """The clean SKILL.md: name and description, the body sections (open-loop Effect and Limits where kept here),
     then the parameters and one How to run line."""
     sections = {s.heading: s.text for s in skill.sections}

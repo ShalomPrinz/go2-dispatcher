@@ -1,26 +1,6 @@
 ---
 name: walk
-entrypoint: skills.walk
 description: Walk in a straight line forward, backward, or sideways by a distance, then stop.
-params:
-  direction:
-    type: enum
-    values: [forward, backward, left, right]
-    description: Direction of travel relative to the robot's current heading.
-  distance_m:
-    type: number
-    min: 0.1
-    max: 3.0
-    default: 0.9
-    unit: metres
-    description: Distance to travel.
-expect:
-  position_delta:
-    param: distance_m
-    tolerance_m: 0.15
-requires:
-  posture: [standing]
-moves: true
 ---
 
 ## Use when

@@ -1,0 +1,5 @@
+entrypoint = "skills.stand"
+moves = true
+
+[expect]
+posture = "standing"

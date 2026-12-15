@@ -1,0 +1,21 @@
+entrypoint = "tests.integration.alt_skills.spin"
+moves = true
+
+[params.direction]
+type = "enum"
+values = ["left", "right"]
+description = "Which way to turn."
+
+[params.angle_deg]
+type = "number"
+min = 5
+max = 180
+default = 45
+unit = "degrees"
+description = "Angle to turn."
+
+[expect]
+yaw_delta = { param = "angle_deg", direction_param = "direction", tolerance_deg = 10 }
+
+[requires]
+posture = ["standing"]

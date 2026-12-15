@@ -1,0 +1,9 @@
+entrypoint = "tests.integration.alt_skills.peek"
+uses_vision = true
+
+[params.target]
+type = "string"
+description = "Object to look for, as a lowercase COCO class name."
+
+[expect]
+self_reported = true

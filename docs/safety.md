@@ -10,7 +10,7 @@ Everything that limits or stops the robot. The dispatcher bounds what the LLM ca
 - When the system runs on the computer mounted on the robot, keep a physical stop within reach at all times: the robot's own remote or a separate stop button. The dispatcher's stop arrives over Wi-Fi; if the Wi-Fi drops, `stop` no longer reaches it.
 - After a `sit`, the `stand` skill stands the robot up; it is *unverified* on the robot, so keep the remote ready to stand it up by hand ([skills.md](../skills/docs/skills.md#the-skills)).
 - If an outcome ends with `WARNING: the stop command to the robot failed. Stop the robot manually.`, use the remote at once.
-- Do not raise `motion_budget.*`, the walk/turn ranges in `SKILL.md`, or the policy timeouts without recording the reason in the owning document.
+- Do not raise `motion_budget.*`, the walk/turn ranges in `skill.toml`, or the policy timeouts without recording the reason in the owning document.
 - Stub faults never reach the robot. Robot faults travel in a sim-only fault file that only the sim backend reads; the real backend never reads it and never loads fault code (`services/robot/backends/faults.py`, `contract.faults`), and no protocol message carries a fault, so the robot service's messages are the same on both backends. A test checks that loading the real backend and the robot service imports neither ([service.md](../services/robot/docs/service.md#fault-injection)).
 - Coding agents never run the real backend or robot tests. `.claude/settings.json` denies Claude Code commands containing `--backend real` or `--run-robot`, denies reading `.env`, and asks before `--run-live`. It also asks before editing catalog `SKILL.md` files, which change the registry hash ([skills.md](../skills/docs/skills.md)); changes to the fixed texts in `dispatcher/prompts.py` are caught by the golden files and the registry-hash test.
 
@@ -99,7 +99,7 @@ Each task may command at most `motion_budget.max_distance_m` (10 m) of travel an
 
 ## Bounds
 
-Every step of a plan is checked against its `SKILL.md` declaration before anything runs: walk 0.1–3.0 m, turn 5–180°, enum values, required params, no unknown skills or params. A violation rejects the whole plan (one failure, then a replan). Details in [loop-and-context.md](../dispatcher/docs/loop-and-context.md#step-bounds). Skills do not check params at all, so a skill run by hand is not range-limited ([contract.md](../contract/docs/contract.md#invocation)).
+Every step of a plan is checked against its `skill.toml` declaration before anything runs: walk 0.1–3.0 m, turn 5–180°, enum values, required params, no unknown skills or params. A violation rejects the whole plan (one failure, then a replan). Details in [loop-and-context.md](../dispatcher/docs/loop-and-context.md#step-bounds). Skills do not check params at all, so a skill run by hand is not range-limited ([contract.md](../contract/docs/contract.md#invocation)).
 
 ## If the dispatcher dies
 
@@ -123,7 +123,7 @@ If the dispatcher host loses power or the network drops, none of this helps, and
 The catalog OpenClaw 2 runs in the study has none of this system's dispatcher-side limits or stop path; its direct runtime adds two guards of its own, which protect people near the robot and never correct a value for the model ([openclaw.md](../skills/openclaw/docs/openclaw.md#the-direct-runtime)):
 
 - **Obstacle avoidance confirmed on before each `walk` and `turn`**, as the robot service does at its start ([robot.md](../services/robot/docs/robot.md#obstacle-avoidance)); otherwise `motion_rejected` and no move. Each move hands the remote's commands back afterwards.
-- **A hard limit on one move, the `SKILL.md` maximum:** a `walk` or `turn` above it fails with `motion_rejected` before anything is sent to the robot.
+- **A hard limit on one move, the `skill.toml` maximum:** a `walk` or `turn` above it fails with `motion_rejected` before anything is sent to the robot.
 
 The supervised-operation rules above apply unchanged. OpenClaw has no stop word wired to [the stop path](#the-stop-path), so the e-stop in hand is the only stop. The catalog is tested only against a fake SDK; running it on the robot is a supervised check ([roadmap.md](roadmap.md#pending-human-work)).
 
