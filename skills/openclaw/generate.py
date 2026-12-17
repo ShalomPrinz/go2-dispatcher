@@ -66,7 +66,7 @@ def generate(config_path: Path, out: Path, python: str = sys.executable) -> Path
     _write_runtime(catalog / "runtime", network_interface, weights, skills)
     for skill in skills:
         _write_skill(catalog / skill.name, skill)
-    _write_launcher(out, python, [s.name for s in skills])
+    _write_launcher(out, python)
     return catalog
 
 
@@ -152,21 +152,10 @@ def _write_skill(dest: Path, skill: SkillManifest) -> None:
     )
 
 
-def _write_launcher(out: Path, python: str, names: list[str]) -> None:
-    """``go2-skill <name> '<JSON params>'``: runs skills.<name> of this catalog as ``python -m`` would, with the
-    catalog first on sys.path so the repository's own skills package never shadows it."""
+def _write_launcher(out: Path, python: str) -> None:
+    """launcher.py under a shebang naming ``python``, as <out>/go2-skill."""
     launcher = out / LAUNCHER
-    launcher.write_text(
-        f"#!{python}\n"
-        f'"""{LAUNCHER} <skill> \'<JSON params>\': run a skill of this OpenClaw catalog (skills.openclaw)."""\n\n'
-        "import runpy\nimport sys\n\n"
-        f"CATALOG = {str(out)!r}\nSKILLS = {tuple(names)!r}\n\n"
-        "if len(sys.argv) < 2 or sys.argv[1] not in SKILLS:\n"
-        f'    print("usage: {LAUNCHER} <skill> \'<JSON params>\'; skills: " + ", ".join(SKILLS), file=sys.stderr)\n'
-        "    sys.exit(2)\n"
-        "sys.path.insert(0, CATALOG)\n"
-        'runpy.run_module(f"skills.{sys.argv.pop(1)}", run_name="__main__", alter_sys=True)\n'
-    )
+    launcher.write_text(f"#!{python}\n" + (OPENCLAW_DIR / "launcher.py").read_text())
     launcher.chmod(0o755)
 
 
