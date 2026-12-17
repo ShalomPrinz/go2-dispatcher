@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from contract.schema import ErrorCode as ContractErrorCode
-from skills.openclaw.generate import SKILLS_DIR, GenerateError, generate
+from skills.openclaw.generate import LAUNCHER, SKILLS_DIR, GenerateError, generate
 from skills.openclaw.runtime import ErrorCode, values
 
 SKILL_NAMES = sorted(p.parent.name for p in SKILLS_DIR.glob("*/SKILL.md"))
@@ -38,7 +38,7 @@ def test_each_skill_has_a_clean_skill_md_and_its_skill_py_unchanged(catalog: Pat
         text = (catalog / name / "SKILL.md").read_text()
         _, frontmatter, body = text.split("---\n", 2)
         assert [line.split(":", 1)[0] for line in frontmatter.splitlines()] == ["name", "description"]
-        assert "## Parameters\n" in body and f"-m skills.{name} '" in body
+        assert "## Parameters\n" in body and f"\n`{LAUNCHER} {name} '" in body
         assert (catalog / name / "skill.py").read_bytes() == (SKILLS_DIR / name / "skill.py").read_bytes()
     walk = (catalog / "walk" / "SKILL.md").read_text()
     assert "- distance_m: number, 0.1 to 3.0 metres." in walk and "default" not in walk.split("---")[1]
@@ -84,6 +84,13 @@ def test_catalog_skill_modules_import_on_the_catalog_runtime(catalog: Path) -> N
     code = "; ".join(f"import skills.{name}.skill" for name in SKILL_NAMES)
     code += "; import skills.runtime.boxes, skills.runtime as r; assert r.__file__.startswith('" + str(catalog) + "')"
     subprocess.run([sys.executable, "-c", code], cwd=catalog.parent, check=True, timeout=30)
+
+
+def test_launcher_rejects_an_unknown_skill(catalog: Path) -> None:
+    proc = subprocess.run(
+        [str(catalog.parent / LAUNCHER), "fly", "{}"], cwd=catalog.parent.parent, capture_output=True, text=True
+    )
+    assert proc.returncode == 2 and not proc.stdout and "skills: " + ", ".join(SKILL_NAMES) in proc.stderr
 
 
 def test_runtime_error_codes_are_contract_codes() -> None:

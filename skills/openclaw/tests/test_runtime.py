@@ -6,13 +6,12 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from contract.constants import YAW_SIGN
-from skills.openclaw.generate import generate
+from skills.openclaw.generate import LAUNCHER, generate
 from skills.openclaw.texts import OPEN_LOOP_SECTIONS
 from skills.turn.skill import YAW_RATE_RPS
 from skills.walk.skill import VELOCITY_MPS
@@ -44,8 +43,8 @@ def _run(site: tuple[Path, Path], log: Path, skill: str, params: dict, avoidance
     root, sitedir = site
     env = {**os.environ, "PYTHONPATH": str(sitedir), "FAKE_SDK_LOG": str(log), "FAKE_SDK_AVOIDANCE": avoidance}
     proc = subprocess.run(
-        [sys.executable, "-m", f"skills.{skill}", json.dumps(params)],
-        cwd=root,
+        [str(root / LAUNCHER), skill, json.dumps(params)],
+        cwd=sitedir,  # no cd into the catalog: the launcher puts it first on sys.path
         env=env,
         capture_output=True,
         text=True,
