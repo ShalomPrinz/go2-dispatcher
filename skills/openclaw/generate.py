@@ -42,6 +42,7 @@ BOXES_IMPORT_CATALOG = "from skills.runtime.interface import DetectResult"
 RUNTIME_SKIPPED = ("values.py",)  # the generator writes the catalog's values.py
 MARKER = ".openclaw-catalog"  # a folder holding it is a catalog the generator may replace
 LAUNCHER = "go2-skill"  # the command the How to run lines name, put on PATH by the install
+LAUNCHER_SKILLS = "SKILLS: tuple[str, ...] = ()"  # the placeholder line the generator fills in
 DEFAULT_OUT = Path("build/openclaw")
 DEFAULT_CONFIG = Path("config.toml")
 
@@ -66,7 +67,7 @@ def generate(config_path: Path, out: Path, python: str = sys.executable) -> Path
     _write_runtime(catalog / "runtime", network_interface, weights, skills)
     for skill in skills:
         _write_skill(catalog / skill.name, skill)
-    _write_launcher(out, python)
+    _write_launcher(out, python, [s.name for s in skills])
     return catalog
 
 
@@ -152,10 +153,13 @@ def _write_skill(dest: Path, skill: SkillManifest) -> None:
     )
 
 
-def _write_launcher(out: Path, python: str) -> None:
-    """launcher.py under a shebang naming ``python``, as <out>/go2-skill."""
+def _write_launcher(out: Path, python: str, names: list[str]) -> None:
+    """launcher.py with a shebang naming ``python`` and the catalog's skill names written in, as <out>/go2-skill."""
+    text = (OPENCLAW_DIR / "launcher.py").read_text()
+    if text.count(LAUNCHER_SKILLS) != 1:
+        raise GenerateError(f"launcher.py: expected the line {LAUNCHER_SKILLS!r} once")
     launcher = out / LAUNCHER
-    launcher.write_text(f"#!{python}\n" + (OPENCLAW_DIR / "launcher.py").read_text())
+    launcher.write_text(f"#!{python}\n" + text.replace(LAUNCHER_SKILLS, f"SKILLS = {tuple(names)!r}"))
     launcher.chmod(0o755)
 
 

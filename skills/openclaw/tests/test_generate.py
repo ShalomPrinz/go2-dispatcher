@@ -90,7 +90,7 @@ def test_launcher_rejects_an_unknown_skill(catalog: Path) -> None:
     proc = subprocess.run(
         [str(catalog.parent / LAUNCHER), "fly", "{}"], cwd=catalog.parent.parent, capture_output=True, text=True
     )
-    assert proc.returncode == 2 and not proc.stdout and "skills: " + ", ".join(SKILL_NAMES) in proc.stderr
+    assert proc.returncode == 1 and not proc.stdout and "skills: " + ", ".join(SKILL_NAMES) in proc.stderr
 
 
 def test_runtime_error_codes_are_contract_codes() -> None:
