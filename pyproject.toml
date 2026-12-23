@@ -171,7 +171,7 @@ allow_indirect_imports = true
 name = "Only the composition root, execution and the registry import the services"
 type = "forbidden"                      # every other dispatcher module gets robot and vision through dispatcher.app (dispatcher/docs)
 source_modules = [
-  "dispatcher.dispatcher", "dispatcher.planning", "dispatcher.llm", "dispatcher.context", "dispatcher.runlog",
+  "dispatcher.dispatcher", "dispatcher.task_runner", "dispatcher.stop_gate", "dispatcher.planning", "dispatcher.llm", "dispatcher.context", "dispatcher.runlog",
   "dispatcher.transports", "dispatcher.config", "dispatcher.models", "dispatcher.prompts",
   "dispatcher.operator_messages", "dispatcher.process_lock",
 ]
@@ -182,7 +182,7 @@ allow_indirect_imports = true           # the transports reach services through 
 name = "The run log imports no loop, execution, transport or composition root"
 type = "forbidden"                      # it is a leaf the loop writes to; type-checking imports count too
 source_modules = ["dispatcher.runlog"]
-forbidden_modules = ["dispatcher.dispatcher", "dispatcher.execution", "dispatcher.transports", "dispatcher.app"]
+forbidden_modules = ["dispatcher.dispatcher", "dispatcher.task_runner", "dispatcher.stop_gate", "dispatcher.execution", "dispatcher.transports", "dispatcher.app"]
 
 [[tool.importlinter.contracts]]
 name = "Planning and llm are independent of each other"
@@ -195,7 +195,7 @@ type = "forbidden"                      # it may import contract, dispatcher.reg
 source_modules = ["dispatcher.planning"]
 forbidden_modules = [
   "dispatcher.context", "dispatcher.runlog", "dispatcher.execution",
-  "dispatcher.transports", "dispatcher.dispatcher", "anthropic", "httpx",
+  "dispatcher.transports", "dispatcher.dispatcher", "dispatcher.task_runner", "dispatcher.stop_gate", "anthropic", "httpx",
 ]
 
 [[tool.importlinter.contracts]]
@@ -204,7 +204,7 @@ type = "forbidden"                      # dispatcher.planning is covered by the 
 source_modules = ["dispatcher.llm"]
 forbidden_modules = [
   "dispatcher.context", "dispatcher.registry", "dispatcher.runlog", "dispatcher.execution",
-  "dispatcher.transports", "dispatcher.dispatcher",
+  "dispatcher.transports", "dispatcher.dispatcher", "dispatcher.task_runner", "dispatcher.stop_gate",
 ]
 
 [[tool.importlinter.contracts]]
@@ -224,7 +224,7 @@ name = "The analysis package reads logs only"
 type = "forbidden"                      # it imports only dispatcher.runlog.format and dispatcher.config; any other dispatcher.runlog module reaches llm and planning (type checking) and breaks this
 source_modules = ["analysis"]
 forbidden_modules = [
-  "dispatcher.registry", "dispatcher.execution", "dispatcher.app", "dispatcher.dispatcher", "dispatcher.planning",
+  "dispatcher.registry", "dispatcher.execution", "dispatcher.app", "dispatcher.dispatcher", "dispatcher.task_runner", "dispatcher.stop_gate", "dispatcher.planning",
   "dispatcher.llm", "dispatcher.context", "dispatcher.transports", "skills", "services",
 ]
 

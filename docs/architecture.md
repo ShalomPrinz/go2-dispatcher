@@ -38,7 +38,8 @@ An operator sends a natural-language task over Telegram or the CLI. The LLM retu
 |---|---|---|
 | Composition root: builds and wires the dispatcher, planner, executor and services | `dispatcher/app.py` | [running.md](running.md#design-decisions) |
 | Transports: CLI (`go2`) and Telegram (`go2 bot`), both over the same dispatcher | `dispatcher/transports/` | [running.md](running.md) |
-| Dispatcher loop, busy-reject, stop, shutdown | `dispatcher.py` | [loop-and-context.md](../dispatcher/docs/loop-and-context.md), [safety.md](safety.md) |
+| Busy-reject, stop, shutdown | `dispatcher.py`, `stop_gate.py` (what the transport and task threads share) | [loop-and-context.md](../dispatcher/docs/loop-and-context.md), [safety.md](safety.md) |
+| The loop: one task from start to end | `task_runner.py` | [loop-and-context.md](../dispatcher/docs/loop-and-context.md) |
 | Context assembly and the fixed texts the LLM and operator read | `context.py`, `prompts.py` (model texts), `operator_messages.py` (operator texts), `transports/texts.py` (transport replies) | [loop-and-context.md](../dispatcher/docs/loop-and-context.md) |
 | LLM layer: planner protocol, prompt surface, infra retries, one module per provider | `llm/` | [llm.md](../dispatcher/docs/llm.md) |
 | Plan model, tool schema, plan validation, parameter bounds, motion budget, verification | `planning/` | [loop-and-context.md](../dispatcher/docs/loop-and-context.md), [safety.md](safety.md) |
