@@ -15,10 +15,11 @@ from contract.env import STUB_FAULT, STUB_OBJECTS, STUB_STATE_FILE, STUB_TIME_SC
 from contract.faults import STUB_ERR_INJECTED, BadFaultFile, RobotFault, fault_file, write_fault
 from contract.schema import ObstacleDistances
 from services.backend import stub_state
-from services.robot import protocol, service
+from services.robot import protocol
 from services.robot.backends import faults
 from services.robot.backends import sim as sim_backend
 from services.robot.backends.faults import SDK_ERR_API_TIMEOUT, SDK_ERR_CLIENT_SEND, FaultFileArm, FaultySportClient
+from services.robot.service import motion
 from services.robot.state_store import StateStore
 from services.sdk.constants import CMD_PERIOD_S
 from services.sdk.state import derive_posture
@@ -98,12 +99,12 @@ def run_move(
 
     if publish:
         store.put(sim_backend.sample_state())
-    m = service.Motion(client, wait, store, FaultFileArm(client, sim.path))
+    m = motion.Motion(client, wait, store, FaultFileArm(client, sim.path))
     if fault is not None:
         write_fault(sim.path, fault)
-    m.arm("token", 10.0)
+    m.lease.arm("token", 10.0)
     threading.Thread(target=m._loop, daemon=True).start()
-    job = service.Job(run=m.move(vx, vy, vyaw, duration_s, target))
+    job = motion.Job(run=m.move(vx, vy, vyaw, duration_s, target))
     m._jobs.put(job)
     assert job.done.wait(5) and job.reply is not None
     return job.reply
@@ -208,7 +209,7 @@ def test_distance_target_stops_on_the_measured_planar_distance(state):
     reply = run_move(WALK_MPS, 0.0, 0.0, 8.0, target, publish=True)
     tick_m = CMD_PERIOD_S * WALK_MPS
     assert reply["duration_s"] < 8.0
-    assert 1.0 - service.DISTANCE_STOP_MARGIN_M <= reply["measured"]["distance_m"] < 1.0 + tick_m
+    assert 1.0 - motion.DISTANCE_STOP_MARGIN_M <= reply["measured"]["distance_m"] < 1.0 + tick_m
     assert stub_state.read_state(state).command is None
 
 
@@ -230,19 +231,19 @@ def test_a_re_arm_ends_the_old_lease_clean_and_never_fires_the_new_fault_on_it(s
     StopMove goes through, the old walk is aborted, and the new lease starts with rejected pending."""
     sim, store = sim_backend.SimRobot(), StateStore(lambda msg: msg)
     client = FaultySportClient(sim)
-    m = service.Motion(client, lambda s, abort: abort.wait(0.01), store, FaultFileArm(client, sim.path))
+    m = motion.Motion(client, lambda s, abort: abort.wait(0.01), store, FaultFileArm(client, sim.path))
     m.start()
     conn = cast(wire.Conn, object())
     write_fault(state, "stop_error")
-    m.arm("t1", 10.0)
+    m.lease.arm("t1", 10.0)
     job = m.submit(conn, "t1", m.move(WALK_MPS, 0.0, 0.0, 60.0, None))
     assert wait_until(lambda: stub_state.read_state(state).command is not None, timeout=5.0, interval=0.01)
     write_fault(state, "rejected")
-    m.arm("t2", 10.0)
+    m.lease.arm("t2", 10.0)
     assert job.done.wait(5) and job.reply is not None and job.reply["error"]["code"] == protocol.ERR_ABORTED
-    assert stub_state.read_state(state).command is None and m.disarm() is None  # the re-arm's StopMove returned 0
-    m.arm("t3", 10.0)  # never fired on the old walk: the next lease has no fault (t2's was dropped)
-    reply = m.action("StandDown")(service.Job(run=lambda j: {}))
+    assert stub_state.read_state(state).command is None and m.lease.disarm() is None  # the re-arm's StopMove returned 0
+    m.lease.arm("t3", 10.0)  # never fired on the old walk: the next lease has no fault (t2's was dropped)
+    reply = m.action("StandDown")(motion.Job(run=lambda j: {}))
     assert reply["ret"] == 0 and stub_state.read_posture(state) == "sitting"
 
 

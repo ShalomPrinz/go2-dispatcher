@@ -58,8 +58,9 @@ CONTRACTS: tuple[tuple[str, str], ...] = (
 SAFETY_FILES = (
     "dispatcher/execution/",
     "skills/runtime/motion.py",
-    "services/robot/service.py",
+    "services/robot/service/",
     "services/robot/lease.py",
+    "services/robot/lock.py",
     "services/robot/stop_move.py",
     "services/robot/backends/",
     "services/backend/",

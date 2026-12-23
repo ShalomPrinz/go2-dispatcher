@@ -77,8 +77,9 @@ def test_safety_files_and_contract_surfaces_outside_the_dispatcher(repo: Path) -
     files = (
         "skills/runtime/motion.py",
         "contract/process.py",
-        "services/robot/service.py",
+        "services/robot/service/lease.py",
         "services/robot/lease.py",
+        "services/robot/lock.py",
         "services/robot/stop_move.py",
         "services/robot/backends/real.py",
         "services/backend/dds.py",

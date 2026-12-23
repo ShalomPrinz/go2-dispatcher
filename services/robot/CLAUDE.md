@@ -31,7 +31,7 @@ uv run lint-imports                                    # import contracts; must 
 
 ## Gotchas
 
-- The stop path, the lease, `Motion`, yaw tracking, the fallback stop, the orphan watchdog and the single-instance lock are safety-critical: a change there needs its test and the owning doc in the same commit ([safety.md](../../docs/safety.md#the-stop-path)).
+- The stop path and the lease (`service/lease.py`), `Motion` and its yaw tracking (`service/motion.py`), the fallback stop, the orphan watchdog and the robot lock (`lock.py`) are safety-critical: a change there needs its test and the owning doc in the same commit ([safety.md](../../docs/safety.md#the-stop-path)).
 - Real-backend code (`backends/real.py`) cannot be run from an agent: no `--backend real`, no `robot.backend = "real"`, no `--run-robot`. Verify it with unit tests and the stub only ([safety.md](../../docs/safety.md#supervised-operation-rules)).
 - Mark robot facts not yet checked on the robot as *unverified*. Checklist results go only in [robot.md](docs/robot.md#results), and only from a supervised session reported by a person.
 - `skills` and `dispatcher` import only `services.robot.protocol`, `services.robot.client`, `services.robot.ramp`, and the dispatcher also `services.robot.stub` (the stub reset; skills never import it); these modules never import a backend, the service or a third-party package. The exception: the dispatcher also imports `services.robot.stop_move` and `services.robot.read_state`, which loads the backend interface `services.robot.backends` (no backend module) into its process ([service.md](docs/service.md#the-package)).
@@ -40,4 +40,4 @@ uv run lint-imports                                    # import contracts; must 
 - Third-party imports (`unitree_sdk2py`) live inside functions, in `services.sdk` and, for `rt/utlidar/range_info`, in `backends/real.py`; importing any `robot` module needs only the standard library.
 - Stub robot faults live only in `backends/faults.py` (`FaultySportClient`), built by `SimBackend.motion` and armed from the fault file by its `FaultFileArm` hook; `Motion`, the service, the protocol and `backends/real.py` never mention a fault, and `real.py` never imports `backends.faults` or `contract.faults` ([service.md](docs/service.md#fault-injection)).
 - The wire protocol carries `PROTOCOL_VERSION`; a message change is a protocol change, documented in [service.md](docs/service.md#robot-service) in the same commit.
-- The dispatcher starts the service by `protocol.SERVICE_MODULE` and never imports `services.robot.service`.
+- The dispatcher starts the service by `protocol.SERVICE_MODULE` and never imports `services.robot.service`; the package's modules are private to the service process.

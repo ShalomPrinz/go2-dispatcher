@@ -38,9 +38,10 @@ STUB_MODULES = (
 
 
 def test_real_loads_without_the_sdk_the_sim_or_fault_code():
-    """In a fresh process: load() on real, and the robot service module, import neither the SDK nor any stub code."""
+    """In a fresh process: load() on real, and the whole robot service, import neither the SDK nor any stub code."""
     code = (
-        "import json, sys; from services.robot import backends, service; r = backends.load(); "
+        "import json, sys; import services.robot.service.__main__; "
+        "from services.robot import backends; r = backends.load(); "
         f"stub = sorted(m for m in sys.modules if m.startswith({STUB_MODULES!r})); "
         "print(json.dumps([type(r).__name__, r.name, stub]))"
     )
