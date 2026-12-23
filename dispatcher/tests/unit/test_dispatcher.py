@@ -451,6 +451,14 @@ def test_request_stop_idle(tmp_path, registry):
     assert r.d.request_stop("test") == "idle"
 
 
+def test_a_stop_ends_only_its_own_task(tmp_path, registry):
+    r = Rig(tmp_path, registry, [done(), done()], on_call=lambda _: r.d.request_stop("test"))
+    assert r.run().outcome == "STOPPED"
+    assert r.d.request_stop("test") == "idle"  # after the end there is nothing to stop
+    r.planner.on_call = None
+    assert r.run("next").outcome == "DONE"
+
+
 def test_time_limit_between_steps(tmp_path, registry):
     rig = {}
 
@@ -501,7 +509,6 @@ def test_internal_error_then_next_task(tmp_path, registry):
     assert r.executor.stop_moves == ["internal_error"]
     assert len(records(o, "exception")) == 1
     assert not r.d.is_busy()
-    assert not r.d._stop_event.is_set()
     assert r.run("next").outcome == "DONE"
 
 
