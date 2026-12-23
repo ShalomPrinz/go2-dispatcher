@@ -111,7 +111,7 @@ def modules(package):
     return found
 
 # contract.manifest is the dispatcher-only skill manifest parser; no skill process loads it
-packages = ("skills", "services.robot", "services.vision", "services.backend", "contract")
+packages = ("skills", "services.robot", "services.vision", "services.backend", "services.sdk", "contract")
 names = sorted(n for p in packages for n in modules(p) if n != "contract.manifest")
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
@@ -150,13 +150,15 @@ print(json.dumps({"modules": names, "heavy": heavy, "out": buf.getvalue(),
         "services.robot.protocol",
         "services.robot.ramp",
         "services.robot.state_store",
+        "services.sdk.constants",
+        "services.sdk.result",
         "services.vision.client",
         "services.vision.protocol",
         # the shared backend package, the dispatcher's stub control
         "services.backend.dds",
         "services.backend.stub_state",
         "services.robot.stub",
-        # the services, backends, detectors and utilities import their heavy modules lazily
+        # the shared SDK package, the services, backends, detectors and utilities import their heavy modules lazily
         "services.robot.backends",
         "services.robot.backends.faults",
         "services.robot.backends.real",
@@ -165,7 +167,12 @@ print(json.dumps({"modules": names, "heavy": heavy, "out": buf.getvalue(),
         "services.robot.read_state",
         "services.robot.service",
         "services.robot.stop_move",
-        "services.vision.boxes",
+        "services.sdk.boxes",
+        "services.sdk.camera",
+        "services.sdk.channel",
+        "services.sdk.clients",
+        "services.sdk.state",
+        "services.sdk.yolo",
         "services.vision.detectors.real",
         "services.vision.detectors.stub",
         "services.vision.service",

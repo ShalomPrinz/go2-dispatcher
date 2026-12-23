@@ -1,6 +1,7 @@
 """A fake SDK and detector stack for the catalog's direct runtime, installed by a sitecustomize in the skill process
 (skills/openclaw/docs/openclaw.md#tests). Each client call is a JSON line in $FAKE_SDK_LOG; FAKE_SDK_AVOIDANCE=stuck
-keeps obstacle avoidance off. time.sleep returns at once."""
+keeps obstacle avoidance off, and FAKE_SDK_MODULES names a file that gets the loaded project modules' files at exit.
+time.sleep returns at once."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import time
 import types
 from typing import Any
 
-_real_sleep = time.sleep
+_real_sleep, _real_exit = time.sleep, os._exit
 STATE_PERIOD_S = 0.01
 FRAME_SHAPE = (1080, 1920, 3)
 PERSON_BOX = [860.0, 400.0, 1060.0, 800.0]  # x1, y1, x2, y2 on the camera axis
@@ -120,7 +121,16 @@ def _module(name: str, **attrs: Any) -> None:
     sys.modules[name] = module
 
 
+def _exit(code: int) -> None:
+    if path := os.environ.get("FAKE_SDK_MODULES"):
+        files = {n: m.__file__ for n, m in sys.modules.items() if n.split(".")[0] in ("skills", "services")}
+        with open(path, "w") as f:
+            json.dump(files, f)
+    _real_exit(code)
+
+
 def install() -> None:
+    os._exit = _exit  # type: ignore[assignment]  # run_skill's last call
     _module(
         "unitree_sdk2py.core.channel", ChannelFactoryInitialize=lambda d, i: None, ChannelSubscriber=ChannelSubscriber
     )

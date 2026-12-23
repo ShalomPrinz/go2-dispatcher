@@ -10,6 +10,7 @@ import pytest
 from contract.backend import BackendNotConfigured
 from contract.env import IFACE
 from services.backend import dds
+from services.sdk.channel import DDS_DOMAIN_ID
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def test_init_once_per_process_and_reports_its_time(fresh, monkeypatch):
     assert dds.dds_init_ms() is None
     dds.init_dds()
     dds.init_dds()
-    assert fresh == [(dds.DDS_DOMAIN_ID, "eth0")]
+    assert fresh == [(DDS_DOMAIN_ID, "eth0")]
     assert isinstance(dds.dds_init_ms(), float)
 
 

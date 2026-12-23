@@ -8,7 +8,7 @@ New to the project? Read [project](project.md), then [architecture](architecture
 
 Each document owns one topic. Other documents link to the owner instead of repeating it.
 
-Docs live in twelve folders: shared documents that cover the whole system in `docs/` (this folder), contract documents in `contract/docs/`, dispatcher documents in `dispatcher/docs/`, the shared backend document in `services/backend/docs/`, robot documents in `services/robot/docs/`, vision documents in `services/vision/docs/`, skill documents in `skills/docs/` and `skills/openclaw/docs/`, the test-infrastructure document in `tests/docs/`, the demo video document in `tools/demo_video/`, the Claude Code hooks document in `.claude/hooks/`, and the Claude Code scripts document in `.claude/scripts/`.
+Docs live in thirteen folders: shared documents that cover the whole system in `docs/` (this folder), contract documents in `contract/docs/`, dispatcher documents in `dispatcher/docs/`, the shared backend document in `services/backend/docs/`, the shared SDK document in `services/sdk/docs/`, robot documents in `services/robot/docs/`, vision documents in `services/vision/docs/`, skill documents in `skills/docs/` and `skills/openclaw/docs/`, the test-infrastructure document in `tests/docs/`, the demo video document in `tools/demo_video/`, the Claude Code hooks document in `.claude/hooks/`, and the Claude Code scripts document in `.claude/scripts/`.
 
 ### Shared (`docs/`)
 
@@ -51,6 +51,14 @@ The `services.backend` package: what both services share about the backend they 
 | Document | Owns |
 |---|---|
 | [backend.md](../services/backend/docs/backend.md) | The shared backend package: the stub state file (the simulated world both services read) and the one DDS init per process. |
+
+### Shared SDK package (`services/sdk/docs/`)
+
+The `services.sdk` package: the SDK and detector calls this system and the OpenClaw catalog both make.
+
+| Document | Owns |
+|---|---|
+| [sdk.md](../services/sdk/docs/sdk.md) | The package's modules, what each system adds around them, and why one package serves both. |
 
 ### Robot (`services/robot/docs/`)
 
@@ -124,4 +132,4 @@ The repository root also has a short [README](../README.md) (one paragraph, quic
 - **Keep only knowledge worth maintaining.** No process history (task numbers, commit lists, review rounds), no drafting artefacts.
 - **No personal contact details** (emails, phone numbers). Names and roles only.
 - Plain, concise, technical Markdown.
-- **Folder `CLAUDE.md` files** (`contract/`, `dispatcher/`, `services/`, `services/backend/`, `services/robot/`, `services/vision/`, `skills/`, `tests/`) are the agent entry point for that folder: commands, a Doc | Covers table and gotchas, linking here for everything else. They do not own topics; a rule that explains behaviour belongs in the owning document.
+- **Folder `CLAUDE.md` files** (`contract/`, `dispatcher/`, `services/`, `services/backend/`, `services/robot/`, `services/sdk/`, `services/vision/`, `skills/`, `tests/`) are the agent entry point for that folder: commands, a Doc | Covers table and gotchas, linking here for everything else. They do not own topics; a rule that explains behaviour belongs in the owning document.

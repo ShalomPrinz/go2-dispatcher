@@ -16,10 +16,12 @@ from contract.faults import STUB_ERR_INJECTED, BadFaultFile, RobotFault, fault_f
 from contract.schema import ObstacleDistances
 from services.backend import stub_state
 from services.robot import protocol, service
-from services.robot.backends import faults, real
+from services.robot.backends import faults
 from services.robot.backends import sim as sim_backend
 from services.robot.backends.faults import SDK_ERR_API_TIMEOUT, SDK_ERR_CLIENT_SEND, FaultFileArm, FaultySportClient
 from services.robot.state_store import StateStore
+from services.sdk.constants import CMD_PERIOD_S
+from services.sdk.state import derive_posture
 from tests.helpers.fake_clock import Clock
 from tests.helpers.wait import wait_until
 
@@ -163,7 +165,7 @@ def test_nominal_samples_match_the_robot_and_the_posture_rule(state):
     for posture in stub_state.STUB_POSTURES:
         stub_state.reset(posture, state)
         s = sim_backend.sample_state()
-        assert s.posture == posture == real.derive_posture(s.body_height, s.mode)
+        assert s.posture == posture == derive_posture(s.body_height, s.mode)
         assert (s.imu_rpy, s.gait_type, s.error_code) == ([0.0] * 3, 0, sim_backend.ERROR_CODE)
     assert sim_backend.sample_state().mode == sim_backend.MODE_SITTING
     stub_state.reset("standing", state)
@@ -175,7 +177,7 @@ def test_fallen_tilts_the_robot_and_lasts_until_reset(state):
     assert (reply["move_ret"], reply["stop_ret"]) == (0, 0)  # Move is sent without a reply: nothing tells
     s = sim_backend.sample_state()
     assert s.imu_rpy == pytest.approx([sim_backend.FALLEN_ROLL_RAD, 0.0, 0.0]) and s.mode == sim_backend.MODE_FALLEN
-    assert s.posture == real.derive_posture(s.body_height, s.mode)
+    assert s.posture == derive_posture(s.body_height, s.mode)
     assert (s.position, s.velocity) == ([0.0, 0.0, sim_backend.FALLEN_BODY_HEIGHT_M], [0.0] * 3)
     sim = sim_backend.SimRobot()
     assert (sim.Move(0.3, 0.0, 0.0), sim.StandDown(), sim.Stretch()) == (0, 0, 0)
@@ -204,7 +206,7 @@ def test_distance_target_stops_on_the_measured_planar_distance(state):
     the margin of the goal, well before the cap."""
     target = protocol.MoveTarget(distance_m=1.0, lead_s=sim_backend.LINEAR_DEAD_S)
     reply = run_move(WALK_MPS, 0.0, 0.0, 8.0, target, publish=True)
-    tick_m = protocol.CMD_PERIOD_S * WALK_MPS
+    tick_m = CMD_PERIOD_S * WALK_MPS
     assert reply["duration_s"] < 8.0
     assert 1.0 - service.DISTANCE_STOP_MARGIN_M <= reply["measured"]["distance_m"] < 1.0 + tick_m
     assert stub_state.read_state(state).command is None
@@ -220,7 +222,7 @@ def test_distance_target_under_stuck_runs_to_the_cap_with_a_short_distance(state
 def test_rejected_fails_every_move_after_the_first_with_the_sdk_code(state):
     reply = run_move(WALK_MPS, 0.0, 0.0, 3.0, publish=False, fault="rejected")
     assert (reply["move_ret"], reply["stop_ret"]) == (SDK_ERR_CLIENT_SEND, 0)  # the stop still goes through
-    assert reply["duration_s"] == protocol.CMD_PERIOD_S and stub_state.read_state(state).command is None
+    assert reply["duration_s"] == CMD_PERIOD_S and stub_state.read_state(state).command is None
 
 
 def test_a_re_arm_ends_the_old_lease_clean_and_never_fires_the_new_fault_on_it(state):

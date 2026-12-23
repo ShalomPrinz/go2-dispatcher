@@ -13,7 +13,6 @@ from typing import Any
 from contract.constants import Link
 from contract.schema import RobotState
 
-STATE_WAIT_S = 1.0  # longest wait for a message newer than the request (services/robot/docs/robot.md)
 LINK_GAP_S = 0.5  # no message for this long -> link "down" (tunable, services/robot/docs/robot.md)
 
 

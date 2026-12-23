@@ -63,6 +63,8 @@ SAFETY_FILES = (
     "services/robot/stop_move.py",
     "services/robot/backends/",
     "services/backend/",
+    "services/sdk/channel.py",
+    "services/sdk/clients.py",
     "contract/process.py",
 )
 SAFETY_WORDS = re.compile(

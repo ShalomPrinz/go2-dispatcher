@@ -12,12 +12,11 @@ import pytest
 from contract.schema import ObstacleDistances
 from services.robot.backends import real
 from services.robot.backends.real import (
-    POSTURE_STANDING_MIN_M,
     RANGE_INFO_MAX_M,
     RANGE_INFO_STALE_S,
     RangeInfoSource,
-    derive_posture,
 )
+from services.sdk.state import POSTURE_STANDING_MIN_M, derive_posture
 
 
 def msg(**overrides):
@@ -103,13 +102,18 @@ def test_missing_attributes_are_none():
         ("position", [1.0, 2.0]),
         ("velocity", None),
         ("mode", math.inf),
-        ("mode", True),
+        ("mode", "walk"),
         ("yaw_speed", "fast"),
     ],
-    ids=["nan_height", "nan_in_list", "short_list", "none_list", "inf_int", "bool_int", "text_float"],
+    ids=["nan_height", "nan_in_list", "short_list", "none_list", "inf_int", "text_int", "text_float"],
 )
 def test_bad_values_become_none(field, value):
     assert getattr(real.state_from_msg(msg(**{field: value})), field) is None
+
+
+@pytest.mark.parametrize("value, expected", [("3.0", 3), (3.7, 3), (True, 1), (Item(True), 1), (2**53 + 1, 2**53 + 1)])
+def test_an_integer_field_reads_anything_that_is_a_number(value, expected):
+    assert real.state_from_msg(msg(mode=value)).mode == expected
 
 
 def test_numpy_and_ctypes_scalars():

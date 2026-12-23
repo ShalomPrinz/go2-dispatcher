@@ -29,6 +29,7 @@ from contract.env import ROBOT_SOCKET, robot_lock_path
 from services.robot import backends, protocol
 from services.robot.backends import ArmHook, SportClient, Wait
 from services.robot.state_store import StateStore
+from services.sdk.constants import CMD_PERIOD_S
 
 LEASE_POLL_S = 0.02  # how often the lease deadline is checked (tunable)
 EOF_POLL_S = 0.02  # how often a skill connection is checked for EOF while its primitive runs (tunable)
@@ -338,7 +339,7 @@ class Motion:
         ``duration_s`` is the cap: StopMove once the measured yaw change or planar distance is within its stop
         margin of the goal; without a fresh reading, finish open loop at the commanded rate
         (services/robot/docs/service.md)."""
-        period = protocol.CMD_PERIOD_S
+        period = CMD_PERIOD_S
         cap = max(1, round(duration_s / period))
 
         def ticks(seconds: float) -> int:

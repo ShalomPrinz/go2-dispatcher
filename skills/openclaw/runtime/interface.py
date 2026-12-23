@@ -52,16 +52,6 @@ class Velocity(NamedTuple):
 
 
 @dataclass(frozen=True)
-class DetectResult:
-    """One detection, as the copied boxes.py builds it."""
-
-    found: bool
-    angle_deg: float | None = None
-    distance_m: float | None = None
-    confidence: float | None = None
-
-
-@dataclass(frozen=True)
 class Detection:
     """One detect result and its timing."""
 

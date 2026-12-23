@@ -34,7 +34,7 @@ from services.robot.protocol import (
     StopSent,
     message,
 )
-from services.robot.state_store import STATE_WAIT_S
+from services.sdk.constants import STATE_WAIT_S
 
 if TYPE_CHECKING:
     from contract.wire import Conn

@@ -99,6 +99,7 @@ def test_scope_project_agent_allowed_in_scope_and_denied_outside(repo: Path, tmp
         ("contract/x.py", "contract-dev"),
         ("services/robot/backends/x.py", "robot-dev"),
         ("services/backend/dds.py", "robot-dev"),
+        ("services/sdk/clients.py", "robot-dev"),
         ("services/vision/docs/vision.md", "vision-dev"),
     ):
         assert decision("scope.py", write(rel, repo, agent), tmpdir_env) == "allow"

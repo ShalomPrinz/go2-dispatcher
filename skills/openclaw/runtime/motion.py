@@ -7,9 +7,11 @@ import sys
 import time
 from collections.abc import Sequence
 
-from . import sdk
+from services.sdk import clients
+from services.sdk.constants import CMD_PERIOD_S
+
+from .dds import init_dds
 from .interface import ErrorCode, SkillOutcome, Velocity
-from .values import CMD_PERIOD_S
 
 
 def _timing(t: float) -> dict:
@@ -30,10 +32,11 @@ def move_toward(
     ticks = round(nominal_s / CMD_PERIOD_S)
     obs = {**observations, "closed_loop": False, ("turned_deg" if yaw_rad is not None else "walked_m"): None}
     t = time.monotonic()
-    sport, avoid = sdk.sport_client(), sdk.avoid_client()
+    init_dds()
+    sport, avoid = clients.sport_client(), clients.avoid_client()
     sent, move_ret = 0, 0
     try:
-        refused = sdk.require_avoidance(avoid)
+        refused = clients.require_avoidance(avoid)
         if refused is not None:
             message = f"{refused}; the robot did not move"
             return SkillOutcome.error(ErrorCode.MOTION_REJECTED, message, observations=obs, timing=_timing(t))
@@ -66,7 +69,8 @@ def actions(calls: Sequence[str], settle_s: float) -> SkillOutcome:
     """Run ``calls`` in order; the first non-zero code ends the sequence as sdk_error naming that call. On success
     wait ``settle_s`` once, after the last call."""
     t = time.monotonic()
-    sport = sdk.sport_client()
+    init_dds()
+    sport = clients.sport_client()
     ret = 0
     for call in calls:
         ret = getattr(sport, call)()

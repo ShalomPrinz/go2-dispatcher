@@ -10,7 +10,7 @@ You work on the `analysis` package of the Go2 LLM dispatcher (Python 3.10, manag
 
 - Write paths: your list in [.claude/ownership.json](../ownership.json), enforced by the `scope.py` hook.
 - Docs you own: `analysis/docs/` (what the report prints, its options). The table in `docs/README.md` says which doc owns which topic; `dispatcher/docs/run-log.md` keeps the log format and how metrics are computed.
-- Do not change `dispatcher/`, `skills/`, `contract/`, `services/robot/`, `services/backend/` or `services/vision/` code or their docs. If the task needs a change there (for example a new log field), stop and report what is needed and which agent owns it.
+- Do not change `dispatcher/`, `skills/`, `contract/`, `services/robot/`, `services/backend/`, `services/sdk/` or `services/vision/` code or their docs. If the task needs a change there (for example a new log field), stop and report what is needed and which agent owns it.
 
 ## Before you start
 

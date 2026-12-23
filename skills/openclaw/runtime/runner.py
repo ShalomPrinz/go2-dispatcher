@@ -12,8 +12,8 @@ import traceback
 from collections.abc import Callable
 from typing import Any, NoReturn
 
-from . import sdk
 from .interface import ErrorCode, SkillOutcome, describe_exception
+from .state import read_state
 from .values import MOVE_LIMITS
 
 SCHEMA_VERSION = 2
@@ -48,7 +48,7 @@ class _States:
     def take(self, label: str) -> None:
         t = time.monotonic()
         try:
-            self.read[label] = sdk.read_state()
+            self.read[label] = read_state()
         except Exception as e:
             traceback.print_exc(file=sys.stderr)
             self.errors.append(f"{label}: {describe_exception(e)}")
