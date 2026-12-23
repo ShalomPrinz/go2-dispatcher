@@ -1,16 +1,17 @@
 """The vision service protocol (services/vision/docs/vision.md): one JSON request and one JSON reply per
-connection, encoded as contract/wire.py does, the detector's errors and result, and the service's lifecycle
-constants. Standard library and contract only; imported by the service, by its client
+connection, encoded as contract/wire.py does, the detector's errors, and the service's lifecycle constants.
+Standard library, contract and services.sdk.result only; imported by the service, by its client
 (services/vision/client.py), by detect_object and by the dispatcher."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 
 from contract.backend import BackendNotConfigured
 from contract.schema import ErrorCode, describe_exception
+from services.sdk.result import DetectResult
 
 SERVICE_MODULE = "services.vision.service"  # the ``python -m`` target; the dispatcher starts it without importing it
 READY_LINE = "ready"
@@ -42,14 +43,6 @@ class VisionUnavailable(DetectorError):
     """The vision service could not be reached or did not answer (services/vision/docs/vision.md)."""
 
     code = ErrorCode.VISION_UNAVAILABLE
-
-
-@dataclass
-class DetectResult:
-    found: bool
-    angle_deg: float | None = None  # degrees from the camera axis to the box centre, positive left, 0 in the dead zone
-    distance_m: float | None = None  # metres along the floor from the lens; null at or above the horizon
-    confidence: float | None = None
 
 
 class ServiceError(DetectorError):

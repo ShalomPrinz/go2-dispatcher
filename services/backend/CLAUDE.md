@@ -23,6 +23,6 @@ uv run lint-imports                                    # import contracts; must 
 
 ## Gotchas
 
-- `services.backend` imports the standard library and `contract` only, never `services.robot`, `services.vision`, `skills` or `dispatcher` ([backend.md](docs/backend.md#the-package)).
-- The SDK import in `dds.py` stays inside `init_dds`; DDS init on the real backend cannot be run from an agent ([safety.md](../../docs/safety.md#supervised-operation-rules)).
+- `services.backend` imports the standard library, `contract` and `services.sdk.channel` only, never `services.robot`, `services.vision`, `skills` or `dispatcher` ([backend.md](docs/backend.md#the-package)).
+- The SDK call is `services.sdk.channel.init` ([sdk.md](../sdk/docs/sdk.md)); DDS init on the real backend cannot be run from an agent ([safety.md](../../docs/safety.md#supervised-operation-rules)).
 - A change to the state file layout changes what the sim, the stub camera and the dispatcher's reset see; update [backend.md](docs/backend.md#stub-state-file) in the same commit.

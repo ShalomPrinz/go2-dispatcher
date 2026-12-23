@@ -19,7 +19,7 @@ Kept on purpose; do not remove them as dead code.
 
 - `state_before` / `state_after` on every skill response and `state_after` on every `StopMove`, including the robot's own `position` estimate when published.
 - Typed `expect` and `requires` keys in each skill's `skill.toml`, declared for every v1 skill and not rendered into the catalog; the dispatcher evaluates them for verdicts and preconditions ([contract.md](../contract/docs/contract.md#expectations-and-preconditions)).
-- A single posture rule, `derive_posture()` in `services/robot/backends/real.py`.
+- A single posture rule, `derive_posture()` in `services/sdk/state.py`.
 - Stub robot faults (`fallen`, `stuck`, `rejected`) with the real sample's fields, which the fault-detection tests use ([service.md](../services/robot/docs/service.md#robot-faults)).
 - `skills.dir` is configurable, so other granularity tiers can be loaded.
 
@@ -93,5 +93,6 @@ The gate for experiments with participants, collected from the sections above. E
 | Choose the onboard computer that runs the whole system on the robot ([architecture.md](architecture.md#design-decisions)) and have it ordered. | The student chooses; the advisor orders through university purchasing |
 | When the onboard computer (planned: NVIDIA Jetson Orin Nano Super developer kit) arrives, measure `detect_object` time with `yolo26s` and `yolo26m` on its GPU, and switch the default to `yolo26m` if it fits the time budget ([vision.md](../services/vision/docs/vision.md#design-decisions)). | The student, at the robot |
 | Check whether the lab Wi-Fi allows Telegram and the LLM API. The university network is known to block Telegram; a lab hotspot is the stopgap. | The student |
+| Run this system once on the robot after its SDK and detector calls moved to `services.sdk` ([sdk.md](../services/sdk/docs/sdk.md)), so far tested only against fakes: the service start with avoidance off (guard, wait, `ready`), a `walk`, a `turn`, an operator stop, `sit` and `stand`, `detect_object`, `go2 state`, and the remote working after shutdown. | Supervised human check at the robot, in the same session as the catalog's check below |
 | Run the generated OpenClaw catalog on the robot, so far tested only against a fake SDK ([openclaw.md](../skills/openclaw/docs/openclaw.md)): each skill once, both guards (a move above the maximum, avoidance off), the remote working after a move (`UseRemoteCommandFromApi(False)`), walk and turn distance against the open-loop texts, and the `detect_object` time with the detector loaded per call against OpenClaw's exec `yieldMs`. | Supervised human check at the robot; record results in [openclaw.md](../skills/openclaw/docs/openclaw.md) |
 | Set up the [OpenClaw 2 baseline](project.md#preparing-the-openclaw-2-comparison), including per-task session policy, the error and resubmission rules, skills logging their own timing and outcome, and re-measuring compaction on version 2. | The student, after this system runs smoothly on the robot; whether the baseline is tuned and the session policy are confirmed with the advisor |

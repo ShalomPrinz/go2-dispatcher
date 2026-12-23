@@ -9,12 +9,12 @@ from collections.abc import Sequence
 from contract.backend import stub_sleep
 from contract.stub import WorldObject, objects
 from services.backend.stub_state import Pose, read_state
-from services.vision import boxes
-from services.vision.protocol import DetectResult
+from services.sdk import boxes
+from services.sdk.result import DetectResult
 
 DETECT_S = 0.5
 
-# Simulated front camera (services/vision/docs/vision.md): the real camera model of services/vision/boxes.py.
+# Simulated front camera (services/vision/docs/vision.md): the real camera model of services/sdk/boxes.py.
 CAMERA_OFFSET_M = 0.32  # lens ahead of the body centre (tunable)
 HFOV_RAD = 2 * math.atan(boxes.REF_WIDTH_PX / 2 / boxes.F_PX)
 MIN_BOX_H = 0.04  # smaller boxes are not detected (tunable)

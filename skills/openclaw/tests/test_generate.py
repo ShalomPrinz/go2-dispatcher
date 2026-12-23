@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from contract.schema import ErrorCode as ContractErrorCode
-from skills.openclaw.generate import LAUNCHER, SKILLS_DIR, GenerateError, generate
+from skills.openclaw.generate import LAUNCHER, SDK_DIR, SKILLS_DIR, GenerateError, generate
 from skills.openclaw.runtime import ErrorCode, values
 
 SKILL_NAMES = sorted(p.parent.name for p in SKILLS_DIR.glob("*/SKILL.md"))
@@ -29,7 +29,7 @@ def catalog(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _modules(catalog: Path) -> list[tuple[Path, ast.Module]]:
-    return [(p, ast.parse(p.read_text())) for p in sorted(catalog.rglob("*.py"))]
+    return [(p, ast.parse(p.read_text())) for p in sorted(catalog.parent.rglob("*.py"))]
 
 
 def test_each_skill_has_a_clean_skill_md_and_its_skill_py_unchanged(catalog: Path) -> None:
@@ -43,6 +43,14 @@ def test_each_skill_has_a_clean_skill_md_and_its_skill_py_unchanged(catalog: Pat
     walk = (catalog / "walk" / "SKILL.md").read_text()
     assert "- distance_m: number, 0.1 to 3.0 metres." in walk and "default" not in walk.split("---")[1]
     assert "closed_loop is false and walked_m is null" in walk and "measured position" not in walk
+
+
+def test_the_sdk_package_is_copied_unchanged_and_nothing_else_of_services(catalog: Path) -> None:
+    services = catalog.parent / "services"
+    copied = {p.relative_to(services) for p in services.rglob("*") if p.is_file()}
+    assert copied == {Path("__init__.py")} | {Path("sdk", p.name) for p in SDK_DIR.glob("*.py")}
+    for path in SDK_DIR.glob("*.py"):
+        assert (services / "sdk" / path.name).read_bytes() == path.read_bytes(), path
 
 
 def test_values_are_written_in(catalog: Path) -> None:
@@ -71,7 +79,7 @@ def test_catalog_imports_only_stdlib_sdk_detector_and_its_own_modules(catalog: P
                 continue
             for module in modules:
                 top = module.split(".")[0]
-                if top == "skills":
+                if top in ("skills", "services"):
                     rel = Path(*module.split("."))
                     own = (catalog.parent / rel).is_dir() or (catalog.parent / rel).with_suffix(".py").is_file()
                     assert own, (path, module)
@@ -82,7 +90,8 @@ def test_catalog_imports_only_stdlib_sdk_detector_and_its_own_modules(catalog: P
 @pytest.mark.integration
 def test_catalog_skill_modules_import_on_the_catalog_runtime(catalog: Path) -> None:
     code = "; ".join(f"import skills.{name}.skill" for name in SKILL_NAMES)
-    code += "; import skills.runtime.boxes, skills.runtime as r; assert r.__file__.startswith('" + str(catalog) + "')"
+    code += "; import skills.runtime as r, services.sdk as s"
+    code += f"; assert all(m.__file__.startswith({str(catalog.parent)!r}) for m in (r, s))"
     subprocess.run([sys.executable, "-c", code], cwd=catalog.parent, check=True, timeout=30)
 
 

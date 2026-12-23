@@ -12,12 +12,11 @@ import pytest
 from contract.schema import ObstacleDistances
 from services.robot.backends import real
 from services.robot.backends.real import (
-    POSTURE_STANDING_MIN_M,
     RANGE_INFO_MAX_M,
     RANGE_INFO_STALE_S,
     RangeInfoSource,
-    derive_posture,
 )
+from services.sdk.state import POSTURE_STANDING_MIN_M, derive_posture
 
 
 def msg(**overrides):

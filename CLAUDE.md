@@ -21,11 +21,11 @@ uv run go2 run "turn left 90 degrees"          # one task on the stub (needs ANT
 uv run go2 --reset-stub                        # reset the stub posture and exit
 ```
 
-Package commands (golden files, fault injection, opt-in tests) live in the folder CLAUDE.md files: [analysis/CLAUDE.md](analysis/CLAUDE.md), [contract/CLAUDE.md](contract/CLAUDE.md), [dispatcher/CLAUDE.md](dispatcher/CLAUDE.md), [services/CLAUDE.md](services/CLAUDE.md), [services/robot/CLAUDE.md](services/robot/CLAUDE.md), [services/vision/CLAUDE.md](services/vision/CLAUDE.md), [skills/CLAUDE.md](skills/CLAUDE.md), [skills/openclaw/CLAUDE.md](skills/openclaw/CLAUDE.md), [tests/CLAUDE.md](tests/CLAUDE.md), [tools/demo_video/CLAUDE.md](tools/demo_video/CLAUDE.md). They load when Claude works in that folder.
+Package commands (golden files, fault injection, opt-in tests) live in the folder CLAUDE.md files: [analysis/CLAUDE.md](analysis/CLAUDE.md), [contract/CLAUDE.md](contract/CLAUDE.md), [dispatcher/CLAUDE.md](dispatcher/CLAUDE.md), [services/CLAUDE.md](services/CLAUDE.md), [services/robot/CLAUDE.md](services/robot/CLAUDE.md), [services/sdk/CLAUDE.md](services/sdk/CLAUDE.md), [services/vision/CLAUDE.md](services/vision/CLAUDE.md), [skills/CLAUDE.md](skills/CLAUDE.md), [skills/openclaw/CLAUDE.md](skills/openclaw/CLAUDE.md), [tests/CLAUDE.md](tests/CLAUDE.md), [tools/demo_video/CLAUDE.md](tools/demo_video/CLAUDE.md). They load when Claude works in that folder.
 
 ## Documentation rules
 
-- The docs (`docs/`, `analysis/docs/`, `contract/docs/`, `dispatcher/docs/`, `services/robot/docs/`, `services/vision/docs/`, `skills/docs/`, `skills/openclaw/docs/`, `tests/docs/`) are the source of truth for why the system is built as it is and for its contracts (plan schema, skill response, config keys, outcome codes, log records, fixed texts).
+- The docs (`docs/`, `analysis/docs/`, `contract/docs/`, `dispatcher/docs/`, `services/robot/docs/`, `services/sdk/docs/`, `services/vision/docs/`, `skills/docs/`, `skills/openclaw/docs/`, `tests/docs/`) are the source of truth for why the system is built as it is and for its contracts (plan schema, skill response, config keys, outcome codes, log records, fixed texts).
 - A change that affects behaviour updates the owning doc **in the same commit**. Never leave docs and code disagreeing.
 - Decisions go into the owning doc's "Design decisions" section, with the reason and any rejected alternative. There is no separate decisions log.
 - Open questions and pending work go into [docs/roadmap.md](docs/roadmap.md), each with an owner or a way to resolve it. When one is resolved, move the result into the owning doc and remove it from the roadmap.
@@ -55,7 +55,7 @@ Package commands (golden files, fault injection, opt-in tests) live in the folde
 - The main session is an **orchestrator**: it always delegates code and doc changes to a project agent (`.claude/agents/`), one task at a time, with a self-contained brief written with the `delegate` skill (`.claude/skills/delegate/`). It does not edit a package (`analysis/`, `contract/`, `dispatcher/`, `services/`, `skills/`) itself. Exception: the files under `main` in [.claude/ownership.json](.claude/ownership.json) belong to the main session, which edits them itself (this file, shared docs and the `services/` root files); the map assigns every other path.
   - `dispatcher-dev`: anything under `dispatcher/` or owned by `dispatcher/docs/`.
   - `contract-dev`: anything under `contract/` or owned by `contract/docs/`.
-  - `robot-dev`: anything under `services/robot/` or `services/backend/`, or owned by `services/robot/docs/` or `services/backend/docs/`.
+  - `robot-dev`: anything under `services/robot/`, `services/backend/` or `services/sdk/`, or owned by their `docs/`.
   - `vision-dev`: anything under `services/vision/` or owned by `services/vision/docs/`.
   - `skills-dev`: anything under `skills/` or owned by `skills/docs/`, except `skills/openclaw/`.
   - `openclaw-dev`: anything under `skills/openclaw/` (the OpenClaw catalog generator, direct runtime, open-loop texts, their tests and doc).

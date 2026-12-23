@@ -17,7 +17,7 @@ Read only what the task needs: the doc above and the relevant source files. Do n
 
 ## Agent rules
 
-- The generated catalog imports nothing of `contract` or `services` and reads no environment variable.
+- The generated catalog imports nothing of `contract`, nothing of `services` but its own copy of `services.sdk`, and reads no environment variable.
 - Never change a skill's own module or any `SKILL.md` or `skill.toml`.
 - Stub backend only: never `--backend real` or `robot.backend = "real"`, never `--run-robot`, never `go2 run` or `--run-live`.
 - Test the direct runtime only against a fake SDK, never a real one.

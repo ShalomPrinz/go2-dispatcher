@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from contract.constants import YAW_SIGN
-from skills.openclaw.generate import LAUNCHER, generate
+from skills.openclaw.generate import LAUNCHER, SDK_DIR, generate
 from skills.openclaw.texts import OPEN_LOOP_SECTIONS
 from skills.turn.skill import YAW_RATE_RPS
 from skills.walk.skill import VELOCITY_MPS
@@ -101,6 +101,26 @@ def test_detect_object_reads_one_frame_in_the_process(site: tuple[Path, Path], t
     obs = response["observations"]
     assert obs["object_found"] is True and obs["angle_deg"] == 0.0 and obs["confidence"] == 0.9
     assert isinstance(obs["distance_m"], float) and {"load_ms", "exec_ms"} <= response["timing"].keys()
+
+
+@pytest.mark.integration
+def test_every_project_module_comes_from_the_catalog(site: tuple[Path, Path], tmp_path: Path) -> None:
+    """Launched through a symlink from the repository, where this system's skills and services are importable too."""
+    root, sitedir = site
+    link, modules = tmp_path / LAUNCHER, tmp_path / "modules"
+    link.symlink_to(root / LAUNCHER)
+    env = {**os.environ, "PYTHONPATH": str(sitedir), "FAKE_SDK_LOG": str(tmp_path / "log")}
+    subprocess.run(
+        [str(link), "detect_object", '{"target": "person"}'],
+        cwd=SDK_DIR.parents[1],
+        env={**env, "FAKE_SDK_MODULES": str(modules)},
+        capture_output=True,
+        check=True,
+        timeout=20,
+    )
+    loaded = json.loads(modules.read_text())
+    assert {"skills.runtime", "services", "services.sdk.yolo", "services.sdk.boxes"} <= loaded.keys()
+    assert all(Path(file).is_relative_to(root) for file in loaded.values()), loaded
 
 
 @pytest.mark.integration

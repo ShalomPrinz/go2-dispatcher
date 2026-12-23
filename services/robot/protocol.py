@@ -1,7 +1,7 @@
 """The robot service protocol (services/robot/docs/service.md): JSON messages on persistent connections, encoded as
-contract/wire.py does, the service's lifecycle constants and the utilities' descriptors. Standard library, contract and
-services.robot.state_store only;
-imported by the service, by its client (services/robot/client.py), by skills and by the dispatcher."""
+contract/wire.py does, the service's lifecycle constants and the utilities' descriptors. Standard library, contract,
+services.robot.state_store and services.sdk.constants only; imported by the service, by its client
+(services/robot/client.py), by skills and by the dispatcher."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from contract.constants import Link
 from contract.policy import SkillPolicy
 from contract.schema import RobotState
 from services.robot.state_store import Reading
+from services.sdk.constants import SPORT_CLIENT_TIMEOUT_S
 
 SERVICE_MODULE = "services.robot.service"  # the ``python -m`` target; the dispatcher starts it without importing it
 READY_LINE = "ready"
@@ -38,8 +39,6 @@ MAX_MESSAGE_BYTES = 16384
 REPLY_WAIT_S = 2.0  # reply wait for hello and subscribe, and added to a state read's own wait (tunable)
 MAX_STATE_WAIT_S = 5.0  # the service caps a state read's wait_ms at this
 MIN_STREAM_PERIOD_S = 0.02  # the service raises a shorter subscribe period_ms to this
-CMD_PERIOD_S = 0.1  # Move period of the service's motion loop (10 Hz)
-SPORT_CLIENT_TIMEOUT_S = 5.0  # SDK reply wait of the service's sport client (tunable, services/robot/docs/service.md)
 MAX_TIMEOUT_S = 600.0  # the longest lease an arm may ask for
 ACTIONS = ("StandDown", "Stretch", "StandUp", "BalanceStand")  # the sport client actions the service runs as primitives
 ACTION_WAIT_S = SPORT_CLIENT_TIMEOUT_S + REPLY_WAIT_S  # a skill's wait for an action reply

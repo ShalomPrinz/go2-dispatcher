@@ -18,8 +18,8 @@ from typing import NoReturn, Protocol
 
 from contract import backend, process, wire
 from contract.env import VISION_SOCKET
+from services.sdk.result import DetectResult
 from services.vision import protocol
-from services.vision.protocol import DetectResult
 
 REQUEST_WAIT_S = 1.0  # a connection that sends no request in this time is dropped (tunable)
 SOCKET_MODE = 0o600

@@ -15,7 +15,7 @@ On a Stop block the failing tool's output goes to stderr, which Claude reads, an
 
 Tests: `.claude/hooks/tests/test_hooks.py` covers `scope.py` allow/deny, `real_backend.py` (blocked Edit and Write, `"stub"` allowed, `.md` mention allowed), `touched.py` recording, the Stop hooks' `stop_hook_active` exit, one `lint.py` sequence (format, block with the ruff output on stderr, loop-breaker repeat, pass, `lint-checked` offset so `lint -` until the next write), `typecheck.py`'s `types -` when nothing was touched, and the ownership map (every path exists, except `**/` patterns; every mapped agent has an agent file; every doc linked from the tables in [docs/README.md](../../docs/README.md) is writable by at least one agent or listed under `main`, never both); run `uv run pytest .claude/hooks/tests -q`. The `basedpyright` and `lint-imports` runs are not tested.
 
-The type check needs the optional extras installed (`uv sync --extra robot --extra vision`); without them the robot and vision imports in `services/robot/backends/real.py` and `services/vision/detectors/real.py` are unresolved and touching either file blocks.
+The type check needs the optional extras installed (`uv sync --extra robot --extra vision`); without them the robot and vision imports in `services/sdk/`, `services/robot/backends/real.py` and `services/vision/detectors/real.py` are unresolved and touching any of these files blocks.
 
 ## Why they are built this way
 

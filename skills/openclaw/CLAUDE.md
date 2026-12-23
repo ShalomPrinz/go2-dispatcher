@@ -15,14 +15,15 @@ uv run python -m skills.openclaw --config PATH --out DIR   # generate a catalog 
 |---|---|
 | [openclaw.md](docs/openclaw.md) | The generator, the catalog layout, the direct runtime and its guards, the tests |
 | [project.md](../../docs/project.md#running-the-skills-on-openclaw) | Why the study gives OpenClaw a generated catalog |
+| [sdk.md](../../services/sdk/docs/sdk.md) | The SDK and detector calls the runtime uses, copied into the catalog |
 | [skills.md](../docs/skills.md) | The skill module split the catalog copies |
 
 ## Gotchas
 
 - The runtime's modules import each other relatively: they run as `skills.openclaw.runtime` here and as `skills.runtime` in the catalog.
-- `runtime/values.py` holds placeholders; the generator writes the catalog's copy. Keep the names in both in step (a test checks). The robot and detector constants come from their source files (`SOURCE_CONSTANTS`); renaming one there breaks the generator.
-- `runtime/boxes.py` exists only in the catalog, so `vision.py` imports it inside `detect`.
-- `tests/test_runtime.py` runs the catalog against `tests/fake_sdk.py`, installed by a `sitecustomize`; a new SDK call in the runtime needs a fake method there.
-- The catalog imports nothing of `contract` or `services` and reads no environment variable; `boxes.py` is copied as a file, never imported.
+- `runtime/values.py` holds placeholders; the generator writes the catalog's copy. Keep the names in both in step (a test checks).
+- SDK and detector calls go in `services/sdk/` (`robot-dev`), never in `runtime/`; the runtime imports them as `services.sdk`, which the generator copies.
+- `tests/test_runtime.py` runs the catalog against `tests/fake_sdk.py`, installed by a `sitecustomize`; a new SDK call needs a fake method there.
+- The catalog imports nothing of `contract`, nothing of `services` but its own copy of `services.sdk`, and reads no environment variable.
 - `texts.py` is model-facing text of the catalog; a skill's own `SKILL.md` stays with `skills-dev`.
 - Never run the catalog on the robot unattended; test the runtime only against a fake SDK ([safety.md](../../docs/safety.md#supervised-operation-rules)).

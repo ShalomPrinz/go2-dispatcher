@@ -97,7 +97,7 @@ What the logs imply for the baseline. Details of the harness are decided when it
 
 ### Running the skills on OpenClaw
 
-OpenClaw 2 gets a standalone skill catalog generated from this project's `skills/` folder, and nothing else of this system (user decision, 2026-12-13). The study asks how well each system uses a given skill catalog, so OpenClaw gets the catalog the way an agent runtime normally would, not this system's design. The generator, the clean `SKILL.md`, the direct runtime and what stays on OpenClaw's side are in [openclaw.md](../skills/openclaw/docs/openclaw.md); the skill module split it copies is in [skills.md](../skills/docs/skills.md#design-decisions), and the runtime's two safety guards in [safety.md](safety.md#the-openclaw-catalog).
+OpenClaw 2 gets a standalone skill catalog generated from this project's `skills/` folder, with a copy of the SDK package both systems share (`services/sdk/`, [sdk.md](../services/sdk/docs/sdk.md)), and nothing else of this system (user decisions, 2026-12-13 and, for the SDK package, 2026-12-23). The study asks how well each system uses a given skill catalog, so OpenClaw gets the catalog the way an agent runtime normally would, not this system's design. The generator, the clean `SKILL.md`, the direct runtime and what stays on OpenClaw's side are in [openclaw.md](../skills/openclaw/docs/openclaw.md); the skill module split it copies is in [skills.md](../skills/docs/skills.md#design-decisions), and the runtime's two safety guards in [safety.md](safety.md#the-openclaw-catalog).
 
 ### Not a research question
 

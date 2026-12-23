@@ -1,11 +1,11 @@
-"""Turn a detection box into angle and ground-plane distance, shared by the real and stub detectors
-(services/vision/docs/vision.md). Standard library and services.vision.protocol only."""
+"""Turn a detection box into angle and ground-plane distance (services/vision/docs/vision.md); the stub detector uses
+it too. Standard library only."""
 
 from __future__ import annotations
 
 import math
 
-from services.vision.protocol import DetectResult
+from services.sdk.result import DetectResult
 
 CONFIDENCE_DECIMALS = 2
 DISTANCE_DECIMALS = 2
