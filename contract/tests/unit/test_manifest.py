@@ -87,14 +87,18 @@ def test_position_delta_parses(tmp_path):
 
 def test_capability_declarations(tmp_path):
     bare = parse_skill(write(tmp_path))
-    assert not bare.uses_vision and not bare.moves  # absent: false
-    both = parse_skill(write(tmp_path, "uses_vision = true\nmoves = true\n"))
-    assert both.uses_vision is True and both.moves is True
+    assert not (bare.uses_vision or bare.moves or bare.watched or bare.wakeable)  # absent: false
+    every = parse_skill(write(tmp_path, "uses_vision = true\nmoves = true\nwatched = true\nwakeable = true\n"))
+    assert every.uses_vision and every.moves and every.watched and every.wakeable
 
 
-@pytest.mark.parametrize("key", ["uses_vision", "moves"])
+@pytest.mark.parametrize("key", ["uses_vision", "moves", "watched", "wakeable"])
 def test_capability_declaration_rejects_false(tmp_path, key):
     assert_error(write(tmp_path, f"{key} = false\n"), key)
+
+
+def test_wakeable_needs_uses_vision(tmp_path):
+    assert_error(write(tmp_path, "wakeable = true\n"), "wakeable needs uses_vision")
 
 
 @pytest.mark.parametrize(

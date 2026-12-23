@@ -185,6 +185,14 @@ class SkillMetadata(_Strict):
     requires: Precondition | None = None  # absent: no precondition; not in the catalog
     uses_vision: Literal[True] | None = None  # absent: not a vision client; not in the catalog
     moves: Literal[True] | None = None  # absent: commands no robot motion; not in the catalog
+    watched: Literal[True] | None = None  # absent: no watch after a step, no stop_on
+    wakeable: Literal[True] | None = None  # absent: a step takes no wake_on
+
+    @model_validator(mode="after")
+    def _wakeable_uses_vision(self) -> SkillMetadata:
+        if self.wakeable and not self.uses_vision:  # the skill checks its wake_on through the vision service
+            raise ValueError("wakeable needs uses_vision = true")
+        return self
 
     @model_validator(mode="after")
     def _yaw_params(self) -> SkillMetadata:

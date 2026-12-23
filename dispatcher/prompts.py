@@ -7,11 +7,16 @@ Wording is draft (docs/roadmap.md) and must stay identical across experimental c
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 __all__ = [
     "SYSTEM_TEMPLATE",
+    "WATCH_RULES",
+    "WAKE_RULE",
+    "SEARCH_RULE",
     "SKILLS_HEADER",
+    "skill_names",
     "system_text",
     "system_blocks",
     "SECTION_PREVIOUS_TASK",
@@ -46,9 +51,10 @@ __all__ = [
     "REPLAN_ONLY_PLAN",
     "REPLAN_OUT_OF_RANGE",
     "WATCH_ONLY_PLAN",
-    "STOP_ON_MOVE_ONLY",
+    "OPTION_SKILLS_ONLY",
+    "OPTION_NO_SKILL",
+    "option_not_allowed",
     "STOP_ON_KEY",
-    "WAKE_ON_WAIT_ONLY",
     "WAKE_ON_KEY",
     "UNKNOWN_CLASS",
     "UNKNOWN_CLASS_SUGGEST",
@@ -111,11 +117,7 @@ Rules:
 - status ASK: the task is ambiguous, and the robot state and the results so far cannot settle it. No steps. message is required: one clarifying question for the operator. The task ends; the answer arrives as a new task, with this task and your question under "Previous task".
 - A message that is not a robot task (a greeting, small talk, a general question): status DONE. No steps. message: one sentence that replies and says what the robot can do.
 - replan_after N: stop after step N and call you again before running the rest. Use it when later steps depend on what earlier steps find. Omit it to run the whole plan.
-- watch: optional list of COCO class names. After each turn and walk step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m.
-- stop_on: optional, on a turn or walk step only: a list of {{"class": COCO name, "within_m": optional metres}}, watched after that step. An entry that is seen, and with within_m seen at distance_m <= within_m (calibrated for 1-4 m), ends the plan there and you are called again; the remaining steps are dropped. At most {max_watch} classes are watched after a step: its stop_on first, then watch.
-- wake_on: optional, on a wait step only: a list of {{"class": COCO name, "within_m": optional metres}}, checked about once a second during the wait. The first entry seen ends the wait early, and the plan goes on with the next step; the step shows woke_on with that object's angle_deg and distance_m. Set replan_after on the wait step to plan from what woke it.
-- To search for or approach an object, plan several turns or walks with watch or stop_on rather than a detect_object step after each move.
-- If a step fails, the rest of that plan is abandoned and you are called again with the failure.
+{watch_rules}{wake_rule}{search_rule}- If a step fails, the rest of that plan is abandoned and you are called again with the failure.
 - The motion budget limits total travel and total rotation for this task. A plan that would exceed it is rejected before any step runs.
 
 Obstacle distances:
@@ -124,17 +126,46 @@ Obstacle distances:
 - A value is the nearest thing the sensor detected in that direction. It does not prove that the path of a walk is clear and does not say what the object is. The sensor misses glass, thin objects and low objects. "no reading" and "unavailable" do not mean the way is clear. The values are not a safety stop.
 - For tasks that ask about distances, such as "walk to the wall" or "how far is the nearest thing", use the values directly."""
 
+# The rules on a step option, in the system text only when a skill of the set takes it
+WATCH_RULES = """\
+- watch: optional list of COCO class names. After each {all_watched} step that ends ok, the system looks for them once and shows each one's angle and distance under that step, read like detect_object's angle_deg and distance_m.
+- stop_on: optional, on a {any_watched} step only: a list of {{"class": COCO name, "within_m": optional metres}}, watched after that step. An entry that is seen, and with within_m seen at distance_m <= within_m (calibrated for 1-4 m), ends the plan there and you are called again; the remaining steps are dropped. At most {max_watch} classes are watched after a step: its stop_on first, then watch.
+"""
+WAKE_RULE = """\
+- wake_on: optional, on a {any_wakeable} step only: a list of {{"class": COCO name, "within_m": optional metres}}, checked about once a second during the wait. The first entry seen ends the wait early, and the plan goes on with the next step; the step shows woke_on with that object's angle_deg and distance_m. Set replan_after on the {any_wakeable} step to plan from what woke it.
+"""
+SEARCH_RULE = """\
+- To search for or approach an object, plan several {moves} with watch or stop_on rather than a detect_object step after each move.
+"""
+
 SKILLS_HEADER = "## Skills\n"
 
 
-def system_text(horizon: int, max_watch: int) -> str:
-    """S1: ``system[0]``."""
-    return SYSTEM_TEMPLATE.format(horizon=horizon, max_watch=max_watch)
+def skill_names(names: Sequence[str], word: str) -> str:
+    """``a``, ``a {word} b`` or ``a, b {word} c``."""
+    *head, last = names
+    return f"{', '.join(head)} {word} {last}" if head else last
 
 
-def system_blocks(horizon: int, max_watch: int, catalog_text: str) -> list[str]:
+def system_text(horizon: int, max_watch: int, *, watched: Sequence[str], wakeable: Sequence[str]) -> str:
+    """S1: ``system[0]``. ``watched`` and ``wakeable`` are the skills that declare it (contract/docs/contract.md)."""
+    watch_rules = wake_rule = search_rule = ""
+    if watched:
+        any_watched, all_watched = skill_names(watched, "or"), skill_names(watched, "and")
+        watch_rules = WATCH_RULES.format(any_watched=any_watched, all_watched=all_watched, max_watch=max_watch)
+        search_rule = SEARCH_RULE.format(moves=skill_names([f"{n}s" for n in watched], "or"))
+    if wakeable:
+        wake_rule = WAKE_RULE.format(any_wakeable=skill_names(wakeable, "or"))
+    return SYSTEM_TEMPLATE.format(
+        horizon=horizon, watch_rules=watch_rules, wake_rule=wake_rule, search_rule=search_rule
+    )
+
+
+def system_blocks(
+    horizon: int, max_watch: int, catalog_text: str, *, watched: Sequence[str], wakeable: Sequence[str]
+) -> list[str]:
     """``[system[0], system[1]]`` = [S1, ``"## Skills\\n" + catalog``] (dispatcher/docs/loop-and-context.md)."""
-    return [system_text(horizon, max_watch), SKILLS_HEADER + catalog_text]
+    return [system_text(horizon, max_watch, watched=watched, wakeable=wakeable), SKILLS_HEADER + catalog_text]
 
 
 # --- User message (dispatcher/docs/loop-and-context.md) -----------------------------------------------------------
@@ -222,12 +253,20 @@ STATUS_NEEDS_MESSAGE = "status {status} needs a message"
 REPLAN_ONLY_PLAN = "replan_after is only allowed with status PLAN"
 REPLAN_OUT_OF_RANGE = "replan_after must be between 1 and {n}"
 WATCH_ONLY_PLAN = "watch is only allowed with status PLAN"
-STOP_ON_MOVE_ONLY = "step {n} ({skill}): stop_on is only allowed on turn and walk steps"
+OPTION_SKILLS_ONLY = "step {n} ({skill}): {option} is only allowed on {skills} steps"
+OPTION_NO_SKILL = "step {n} ({skill}): no skill takes {option}"
 STOP_ON_KEY = "step {n} stop_on"  # the {key} of UNKNOWN_CLASS for a step's stop_on
-WAKE_ON_WAIT_ONLY = "step {n} ({skill}): wake_on is only allowed on wait steps"
 WAKE_ON_KEY = "step {n} wake_on"  # the {key} of UNKNOWN_CLASS for a step's wake_on
 UNKNOWN_CLASS = "{key}: '{name}' is not a COCO class"
 UNKNOWN_CLASS_SUGGEST = "{key}: '{name}' is not a COCO class; closest: {close}"
+
+
+def option_not_allowed(n: int, skill: str, option: str, takers: Sequence[str]) -> str:
+    """The error for ``option`` on step ``n``, whose skill is not among ``takers``, the skills that take it."""
+    if not takers:
+        return OPTION_NO_SKILL.format(n=n, skill=skill, option=option)
+    return OPTION_SKILLS_ONLY.format(n=n, skill=skill, option=option, skills=skill_names(takers, "and"))
+
 
 # --- Step errors and step lines (dispatcher/docs/loop-and-context.md) -----------------------------
 
@@ -268,7 +307,7 @@ STOP_HIT_WITHIN = "{target} at {distance} m (within_m {within_m})"
 STOP_HIT_NO_DISTANCE = "{target} with no distance"
 # a step's stop_on inside its call, after the params; entries joined with STOP_ON_SEPARATOR
 CALL_STOP_ON = "stop_on={items}"
-CALL_WAKE_ON = "wake_on={items}"  # a wait step's wake_on, formatted like stop_on
+CALL_WAKE_ON = "wake_on={items}"  # a step's wake_on, formatted like stop_on
 STOP_ON_WITHIN = "{target} within {within_m} m"
 STOP_ON_SEPARATOR = ", "
 

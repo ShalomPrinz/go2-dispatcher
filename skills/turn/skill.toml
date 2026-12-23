@@ -1,5 +1,6 @@
 entrypoint = "skills.turn"
 moves = true
+watched = true
 
 [params.direction]
 type = "enum"

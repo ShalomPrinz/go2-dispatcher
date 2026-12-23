@@ -410,7 +410,8 @@ class TaskRunner:
         plan, path = check.plan, check.plan_path
         assert plan is not None and path is not None  # both set when the check accepted the reply
         stop_at = plan.replan_after or len(plan.steps)
-        self._emit(PlanRecord(self.llm_calls, plan, stop_at, path, check.coercions, check.dropped))
+        watched = self.registry.watched()
+        self._emit(PlanRecord(self.llm_calls, plan, stop_at, path, check.coercions, check.dropped, watched))
         if plan.status == "DONE":
             raise _TaskEnded(_Ending("DONE", message=plan.message))
         if plan.status == "ABORT":
@@ -434,7 +435,7 @@ class TaskRunner:
                 wake_on=step.wakes(),
             )
             self._check_precondition(ref)
-            watch = plan.watch_set(i)
+            watch = plan.watch_set(i, watched)
             sr = self._run_step(ref, watch.targets)
             if sr.is_failure:  # a failing outcome or a failed verdict (dispatcher/docs/loop-and-context.md)
                 return Feedback.failure(plan.steps, sr, self.failures, ran=i)
