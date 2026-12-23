@@ -9,10 +9,10 @@ import pytest
 
 from contract.env import STUB_FAULT, STUB_STATE_FILE, STUB_TIME_SCALE
 from services.backend import stub_state
-from services.robot import service
 from services.robot.backends import NoArmHook
 from services.robot.backends import sim as sim_backend
 from services.robot.protocol import MoveTarget
+from services.robot.service import motion
 from services.robot.state_store import StateStore
 from services.sdk.constants import CMD_PERIOD_S
 from skills.turn import settings as turn_settings
@@ -44,9 +44,9 @@ def run_move(vx: float, vy: float, vyaw: float, duration_s: float, target=None, 
 
     if publish:
         store.put(sim_backend.sample_state())
-    m = service.Motion(sim, wait, store, NoArmHook())
+    m = motion.Motion(sim, wait, store, NoArmHook())
     threading.Thread(target=m._loop, daemon=True).start()
-    job = service.Job(run=m.move(vx, vy, vyaw, duration_s, target))
+    job = motion.Job(run=m.move(vx, vy, vyaw, duration_s, target))
     m._jobs.put(job)
     assert job.done.wait(5) and job.reply is not None
     return job.reply
@@ -66,9 +66,9 @@ def test_stub_walk_covers_its_distance_open_and_closed_loop(state):
     reply = run_move(walk.VELOCITY_MPS, 0.0, 0.0, cap_s, target, publish=True)
     assert reply["duration_s"] < cap_s  # stopped on the measured distance, before the cap
     assert (
-        d - service.DISTANCE_STOP_MARGIN_M
+        d - motion.DISTANCE_STOP_MARGIN_M
         <= reply["measured"]["distance_m"]
-        < d - service.DISTANCE_STOP_MARGIN_M + tick_m
+        < d - motion.DISTANCE_STOP_MARGIN_M + tick_m
     )
 
 
@@ -81,4 +81,4 @@ def test_stub_turn_covers_its_angle_open_and_closed_loop(state):
     stub_state.reset("standing", state)
     reply = run_move(0.0, 0.0, turn.YAW_RATE_RPS, cap_s, target, publish=True)
     assert reply["duration_s"] < cap_s  # stopped on the measured yaw, before the cap
-    assert yaw - service.YAW_STOP_MARGIN_RAD <= reply["measured"]["yaw_rad"] < yaw + tick_rad
+    assert yaw - motion.YAW_STOP_MARGIN_RAD <= reply["measured"]["yaw_rad"] < yaw + tick_rad

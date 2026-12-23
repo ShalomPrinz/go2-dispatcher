@@ -8,7 +8,6 @@ argument is invalid (the response then reports invalid_params).
 
 from __future__ import annotations
 
-import fcntl
 import os
 import sys
 import time
@@ -16,7 +15,7 @@ import time
 from contract import env, runtime
 from contract.runtime import SkillOutcome, StateSampler
 from contract.schema import ErrorCode
-from services.robot import backends, protocol
+from services.robot import backends, lock, protocol
 
 SETTLE_S = 0.5
 
@@ -26,19 +25,7 @@ POLICY = protocol.STOP_MOVE.policy  # zero cost, no observations
 def service_alive() -> bool:
     """True if a robot service holds the lock beside this process (a kept service still sends motion)."""
     socket = os.environ.get(env.ROBOT_SOCKET, "")
-    if not socket:
-        return False
-    try:
-        fd = os.open(env.robot_lock_path(socket), os.O_RDWR)
-    except OSError:
-        return False
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return True
-    finally:
-        os.close(fd)
-    return False
+    return bool(socket) and lock.held(env.robot_lock_path(socket))
 
 
 def _restore_if_no_service(robot: backends.RobotBackend) -> None:

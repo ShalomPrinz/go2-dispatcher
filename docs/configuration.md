@@ -213,7 +213,7 @@ Some *tunable* values are named constants in code, not config keys:
 | Walking speed, yaw rate | `VELOCITY_MPS` in `walk.py`, `YAW_RATE_RPS` in `turn.py` |
 | Start-ramp lead time of the open-loop fallback of walk and turn; the stub's dead time | `LINEAR_S`, `YAW_S` in `services/robot/ramp.py`, used as `LEAD_S` in `walk.py` and `turn.py` ([robot.md](../services/robot/docs/robot.md#motion)) |
 | Walk's and turn's time caps | `CAP_FACTOR`, `CAP_S` in `walk.py` ([skills.md](../skills/docs/skills.md)) and `turn.py` ([robot.md](../services/robot/docs/robot.md#motion)) |
-| Yaw- and distance-target stop margins and state age limit | `YAW_STOP_MARGIN_RAD`, `DISTANCE_STOP_MARGIN_M`, `MAX_STATE_AGE_S` in `services/robot/service.py` ([service.md](../services/robot/docs/service.md#robot-service)) |
+| Yaw- and distance-target stop margins and state age limit | `YAW_STOP_MARGIN_RAD`, `DISTANCE_STOP_MARGIN_M`, `MAX_STATE_AGE_S` in `services/robot/service/motion.py` ([service.md](../services/robot/docs/service.md#robot-service)) |
 | Posture thresholds | `POSTURE_SITTING_MAX_M`, `POSTURE_STANDING_MIN_M` in `services/sdk/state.py` ([robot.md](../services/robot/docs/robot.md#posture-rule)) |
 | Detector thresholds and camera grab | `IMGSZ`, `CONF` in `services/sdk/yolo.py`; `CAMERA_TIMEOUT_S`, `GRAB_ATTEMPTS` in `services/sdk/camera.py` ([vision.md](../services/vision/docs/vision.md#object-detection)) |
 | `StopMove` settle wait | `SETTLE_S` in `services/robot/stop_move.py` |
