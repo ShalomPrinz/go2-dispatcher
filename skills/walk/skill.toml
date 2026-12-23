@@ -1,5 +1,6 @@
 entrypoint = "skills.walk"
 moves = true
+watched = true
 
 [params.direction]
 type = "enum"

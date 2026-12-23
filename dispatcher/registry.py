@@ -45,6 +45,8 @@ class SkillDescriptor:
     requires: Precondition | None = None  # checked before dispatch; None: no precondition
     uses_vision: bool = False  # a vision service client: the executor starts vision first
     moves: bool = False  # commands robot motion
+    watched: bool = False  # the watch runs after its steps, which take stop_on
+    wakeable: bool = False  # its steps take wake_on
 
 
 # --- loading ---------------------------------------------------------------------
@@ -124,6 +126,8 @@ def _load_skill(folder: Path) -> SkillDescriptor:
         requires=fm.requires,
         uses_vision=uses_vision,
         moves=moves,
+        watched=bool(fm.watched),
+        wakeable=bool(fm.wakeable),
     )
 
 
@@ -199,6 +203,14 @@ class Registry:
 
     def names(self) -> list[str]:
         return sorted(self._skills)
+
+    def watched(self) -> list[str]:
+        """The skills whose steps are followed by the watch and take ``stop_on``, sorted."""
+        return [n for n in self.names() if self._skills[n].watched]
+
+    def wakeable(self) -> list[str]:
+        """The skills whose steps take ``wake_on``, sorted."""
+        return [n for n in self.names() if self._skills[n].wakeable]
 
     def catalog_text(self) -> str:
         """Deterministic catalog (skills/docs/skills.md): skills by name, params, body sections; no trailing newline."""

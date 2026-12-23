@@ -20,8 +20,9 @@ from dispatcher.tests.helpers import make_config
 
 H = 5
 SYSTEM = ("system one", "## Skills\ncatalog")
+SCHEMA = plan_tool_schema(H, watched=["turn", "walk"], wakeable=["wait"])
 SURFACE = PromptSurface(
-    system=SYSTEM, catalog_text="catalog", tool_schema=plan_tool_schema(H), registry_hash="0" * 16, skills=("sit",)
+    system=SYSTEM, catalog_text="catalog", tool_schema=SCHEMA, registry_hash="0" * 16, skills=("sit",)
 )
 USER = "## Task\nsit down"
 USAGE = {"input_tokens": 321, "output_tokens": 45}
@@ -107,7 +108,7 @@ def test_request_body(tmp_path):
     ]
     assert req.content.count(b'"cache_control"') == 1  # the only breakpoint (dispatcher/docs/llm.md)
     assert body["messages"] == [{"role": "user", "content": USER}]
-    assert body["tools"] == [plan_tool_schema(H)]
+    assert body["tools"] == [SCHEMA]
     assert "strict" not in json.dumps(body)
     assert not body.get("stream")
     assert "temperature" not in json.dumps(body) and "extra_body" not in body

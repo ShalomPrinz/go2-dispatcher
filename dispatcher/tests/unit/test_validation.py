@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from dispatcher.planning.plan import MAX_WATCH_CLASSES, Plan, PlanStep
 from dispatcher.planning.validation import validate_tool_input
+from dispatcher.registry import Registry
+from dispatcher.tests.helpers import BUILTIN_SKILLS_DIR
 
 H = 5
+REGISTRY = Registry.load(BUILTIN_SKILLS_DIR)
+WATCHED = REGISTRY.watched()
 STEP = {"skill": "walk", "params": {"distance_m": 1.0}}
 
 
-def v(raw, horizon=H):
-    return validate_tool_input(raw, horizon)
+def v(raw, horizon=H, registry=REGISTRY):
+    return validate_tool_input(raw, horizon, registry)
 
 
 def test_valid_plan():
@@ -117,7 +123,7 @@ def test_non_dict_input():
 
 def test_plans_never_truncated():
     raw = {"status": "PLAN", "steps": [STEP] * (H + 1)}
-    validate_tool_input(raw, H)
+    validate_tool_input(raw, H, REGISTRY)
     assert len(raw["steps"]) == H + 1
 
 
@@ -140,11 +146,11 @@ def test_watch_and_stop_on_classes_checked_and_cut_to_the_limit():
     raw = {"status": "PLAN", "steps": [{**STEP, "stop_on": stop_on}, STEP], "watch": ["tv", "dog"]}
     plan, errors, _ = v(raw)
     assert errors == [] and plan is not None
-    first = plan.watch_set(1)
+    first = plan.watch_set(1, WATCHED)
     assert first.targets == ("person", "dog", "cat", "chair", "bed") and len(first.targets) == MAX_WATCH_CLASSES
     assert [e.name for e in first.stops] == list(first.targets)
-    assert plan.watch_set(2).targets == ("tv", "dog") and plan.watch_set(2).stops == ()
-    assert plan.watch_dropped() == [{"step": 1, "classes": ["cup", "tv"]}]
+    assert plan.watch_set(2, WATCHED).targets == ("tv", "dog") and plan.watch_set(2, WATCHED).stops == ()
+    assert plan.watch_dropped(WATCHED) == [{"step": 1, "classes": ["cup", "tv"]}]
 
 
 def test_wake_on_only_on_wait_steps_with_coco_classes_cut_to_the_limit():
@@ -158,6 +164,24 @@ def test_wake_on_only_on_wait_steps_with_coco_classes_cut_to_the_limit():
         "step 2 wake_on: 'dogs' is not a COCO class; closest: dog, hot dog",
     ]
     plan, errors, _ = v({"status": "PLAN", "steps": [{"skill": "wait", "wake_on": wake[:6]}]})
-    assert errors == [] and plan is not None and plan.watch_set(1).targets == ()
+    assert errors == [] and plan is not None and plan.watch_set(1, WATCHED).targets == ()
     assert [e.name for e in plan.steps[0].wakes()] == ["person", "dog", "cat", "chair", "bed"]
-    assert plan.watch_dropped() == [{"step": 1, "classes": ["cup"]}]
+    assert plan.watch_dropped(WATCHED) == [{"step": 1, "classes": ["cup"]}]
+
+
+def test_step_options_follow_the_declarations_not_the_names():
+    """The same skills under other declarations: turn is no longer watched, stretch is, and nothing is wakeable."""
+    skills = {
+        n: replace(REGISTRY[n], watched=n in ("walk", "stretch", "sit"), wakeable=False) for n in REGISTRY.names()
+    }
+    reg = Registry(skills)
+    chair = [{"class": "chair"}]
+    steps = [{"skill": s, "stop_on": chair} for s in ("stretch", "turn")] + [{"skill": "wait", "wake_on": chair}]
+    _, errors, _ = v({"status": "PLAN", "steps": steps}, registry=reg)
+    assert errors == [
+        "step 2 (turn): stop_on is only allowed on sit, stretch and walk steps",
+        "step 3 (wait): no skill takes wake_on",
+    ]
+    plan, errors, _ = v({"status": "PLAN", "steps": [steps[0], {"skill": "turn"}], "watch": ["tv"]}, registry=reg)
+    assert errors == [] and plan is not None
+    assert [plan.watch_set(i, reg.watched()).targets for i in (1, 2)] == [("chair", "tv"), ()]

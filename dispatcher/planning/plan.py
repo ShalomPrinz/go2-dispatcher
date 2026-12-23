@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -14,15 +14,13 @@ from ..models import Model, Sighting, StopOn, lower_class
 PlanStatus = Literal["PLAN", "DONE", "ABORT", "ASK"]
 
 MAX_WATCH_CLASSES = 5  # classes in one watch request; the step's stop_on first, the rest dropped (tunable)
-WATCH_SKILLS = frozenset({"turn", "walk"})  # steps followed by the watch (dispatcher/docs/loop-and-context.md)
-WAKE_SKILLS = frozenset({"wait"})  # steps that take wake_on (dispatcher/docs/loop-and-context.md)
 
 
 class PlanStep(Model):
     skill: StrictStr
     params: dict[str, Any] = {}
-    stop_on: list[StopOn] = []  # turn and walk only: classes that end the plan after this step
-    wake_on: list[StopOn] = []  # wait only: classes that end the wait early; the plan goes on
+    stop_on: list[StopOn] = []  # watched skills only: classes that end the plan after this step
+    wake_on: list[StopOn] = []  # wakeable skills only: classes that end the step early; the plan goes on
 
     def stops(self) -> dict[str, StopOn]:
         """The distinct ``stop_on`` entries by class, the first of each kept."""
@@ -49,7 +47,7 @@ class Plan(Model):
     steps: list[PlanStep] = []
     replan_after: StrictInt | None = None  # 1-based step index within this plan
     message: StrictStr | None = None
-    watch: list[StrictStr] = []  # COCO classes to look for after each ok turn and walk step
+    watch: list[StrictStr] = []  # COCO classes to look for after each ok step of a watched skill
 
     @model_validator(mode="before")
     @classmethod
@@ -61,12 +59,12 @@ class Plan(Model):
             data = {**data, "watch": [lower_class(c) for c in data["watch"]]}
         return data
 
-    def watch_set(self, step: int) -> WatchSet:
+    def watch_set(self, step: int, watched: Collection[str]) -> WatchSet:
         """The watch after plan step ``step`` (1-based): its ``stop_on`` classes, then ``watch``, without
-        duplicates, cut to ``MAX_WATCH_CLASSES``; empty after a step outside ``WATCH_SKILLS``
+        duplicates, cut to ``MAX_WATCH_CLASSES``; empty after a step whose skill is not in ``watched``
         (dispatcher/docs/loop-and-context.md)."""
         s = self.steps[step - 1]
-        if s.skill not in WATCH_SKILLS:
+        if s.skill not in watched:
             return WatchSet()
         stops = s.stops()
         union = list(dict.fromkeys([*stops, *self.watch]))
@@ -77,11 +75,11 @@ class Plan(Model):
             dropped=tuple(union[MAX_WATCH_CLASSES:]),
         )
 
-    def watch_dropped(self) -> list[dict[str, Any]]:
+    def watch_dropped(self, watched: Collection[str]) -> list[dict[str, Any]]:
         """Per watched or woken step, the classes cut off past ``MAX_WATCH_CLASSES``, for the run log."""
         out: list[dict[str, Any]] = []
         for i in range(1, len(self.steps) + 1):
-            dropped = self.watch_set(i).dropped or self.steps[i - 1].wakes_dropped()
+            dropped = self.watch_set(i, watched).dropped or self.steps[i - 1].wakes_dropped()
             if dropped:
                 out.append({"step": i, "classes": list(dropped)})
         return out

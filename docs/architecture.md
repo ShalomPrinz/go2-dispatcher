@@ -172,7 +172,7 @@ go2-dispatcher/
 | Term | Meaning |
 |---|---|
 | Task | One operator message, carried out from receipt to a final outcome. |
-| Plan | One `submit_plan` reply: `status`, `steps` (a `turn` or `walk` step optionally with `stop_on`, a `wait` step with `wake_on`), optional `replan_after`, `watch`, `message`. |
+| Plan | One `submit_plan` reply: `status`, `steps` (a step of a `watched` skill optionally with `stop_on`, of a `wakeable` one with `wake_on`), optional `replan_after`, `watch`, `message`. |
 | Step | One skill call inside a plan. |
 | Skill | A robot capability the model can call, defined by a folder in `skills` holding its `SKILL.md`, `skill.toml` and code. |
 | Utility | `stop_move` or `read_state`: run like a skill, never offered to the model. |
@@ -181,7 +181,7 @@ go2-dispatcher/
 | Failure | A step outcome of `error`, `timeout`, `malformed`, `rejected` or `motion_budget_exceeded`. |
 | Horizon | Maximum number of steps allowed in one plan (`loop.planning_horizon`). |
 | Checkpoint | `replan_after = N`: the model asks to be called again after step N of its plan. |
-| Watch | The plan's `watch` classes plus the step's own `stop_on` classes, looked for once after each `turn` and `walk` step that ends ok; a met `stop_on` entry (seen, and within its optional `within_m`) ends the plan ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#watch)). |
+| Watch | The plan's `watch` classes plus the step's own `stop_on` classes, looked for once after each ok step of a `watched` skill (`turn`, `walk`); a met `stop_on` entry (seen, and within its optional `within_m`) ends the plan ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#watch)). |
 | Wake | A `wait` step's `wake_on` classes, checked about once a second during the wait; the first one met (seen, and within its optional `within_m`) ends the wait early, and the plan goes on ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#design-decisions)). |
 | Posture | `standing`, `sitting` or `unknown`, derived from sampled robot state. |
 | Stop path | Kill the running skill's process group and `stop` through the robot service; if it does not confirm within 500 ms, send `StopMove` from a fresh process. |

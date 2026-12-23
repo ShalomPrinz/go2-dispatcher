@@ -54,6 +54,7 @@ NOTICE_ARGS = {
 RENDERED_ABOVE = {
     *("OPERATOR_MESSAGES", "STOP_MOVE_WARNING", "MOTION_BUDGET_MESSAGE", "REJECTION_HEADER", "REJECTION_FOOTER"),
     *("BUSY", "STOPPING", "NOTHING_RUNNING", "WORKING", "EMPTY_TASK", "HELP", "SYSTEM_TEMPLATE", "SKILLS_HEADER"),
+    *("WATCH_RULES", "WAKE_RULE", "SEARCH_RULE"),
 }
 TEXT_ARGS: dict[str, dict[str, object]] = {
     "OMITTED_ENTRIES": {"n": 3},
@@ -75,9 +76,9 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
     "WATCH_SEEN": {"target": "chair", "angle": 12, "distance": 1.8},
     "WATCH_SEEN_NO_DISTANCE": {"target": "chair", "angle": -30},
     "WATCH_NOT_SEEN": {"target": "person"},
-    "STOP_ON_MOVE_ONLY": {"n": 2, "skill": "detect_object"},
+    "OPTION_SKILLS_ONLY": {"n": 2, "skill": "detect_object", "option": "stop_on", "skills": "turn and walk"},
+    "OPTION_NO_SKILL": {"n": 2, "skill": "spin", "option": "wake_on"},
     "STOP_ON_KEY": {"n": 2},
-    "WAKE_ON_WAIT_ONLY": {"n": 2, "skill": "walk"},
     "WAKE_ON_KEY": {"n": 2},
     "STOP_HIT": {"target": "chair", "distance": 1.8},
     "STOP_HIT_WITHIN": {"target": "chair", "distance": 0.9, "within_m": 1},
@@ -148,7 +149,8 @@ def render_fixed_texts() -> str:
     for name in ("BUSY", "STOPPING", "NOTHING_RUNNING", "WORKING", "EMPTY_TASK"):
         parts.append((name, getattr(texts, name)))
     parts.append(('help_text("stub")', texts.help_text("stub")))
-    for i, block in enumerate(prompts.system_blocks(5, MAX_WATCH_CLASSES, "<catalog>")):
+    blocks = prompts.system_blocks(5, MAX_WATCH_CLASSES, "<catalog>", watched=["turn", "walk"], wakeable=["wait"])
+    for i, block in enumerate(blocks):
         parts.append((f"system_blocks(5) block {i}", block))
     for module, name in ((m, n) for m in MODULES for n in m.__all__):
         value = getattr(module, name)
@@ -192,3 +194,15 @@ def test_done_without_message_gets_default_text():
 def test_notice_missing_arguments_raises():
     with pytest.raises(KeyError):
         prompts.notice("checkpoint")
+
+
+def test_system_text_has_the_step_options_only_with_skills_that_take_them():
+    def rules(watched, wakeable):
+        text = prompts.system_text(5, MAX_WATCH_CLASSES, watched=watched, wakeable=wakeable)
+        return [line for line in text.splitlines() if "stop_on" in line or "wake_on" in line or "watch" in line]
+
+    assert rules([], []) == []
+    assert [r.split(":")[0] for r in rules([], ["pause"])] == ["- wake_on"]
+    watch, stop_on, search = rules(["glide", "spin", "walk"], [])
+    assert "After each glide, spin and walk step" in watch and "on a glide, spin or walk step only" in stop_on
+    assert "plan several glides, spins or walks with watch" in search

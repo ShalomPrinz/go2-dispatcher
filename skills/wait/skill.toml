@@ -1,5 +1,6 @@
 entrypoint = "skills.wait"
 uses_vision = true
+wakeable = true
 
 [params.seconds]
 type = "number"

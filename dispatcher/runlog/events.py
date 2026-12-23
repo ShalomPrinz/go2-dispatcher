@@ -80,6 +80,7 @@ class PlanRecord:
     plan_path: PlanPath
     coercions: list[Coercion]
     dropped: list[DroppedCall]
+    watched: list[str]  # Registry.watched, for the record's watch_dropped
 
 
 @dataclass(frozen=True)

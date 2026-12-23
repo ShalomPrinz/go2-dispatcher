@@ -38,8 +38,11 @@ RemainingTag = Literal["pending", "abandoned"]
 def build_prompt_surface(registry: Registry, horizon: int) -> PromptSurface:
     """The fixed request parts for ``registry`` and ``horizon``, built once per process."""
     catalog_text = registry.catalog_text()
-    system_text, skills_text = prompts.system_blocks(horizon, MAX_WATCH_CLASSES, catalog_text)
-    tool_schema = plan_tool_schema(horizon)
+    watched, wakeable = registry.watched(), registry.wakeable()
+    system_text, skills_text = prompts.system_blocks(
+        horizon, MAX_WATCH_CLASSES, catalog_text, watched=watched, wakeable=wakeable
+    )
+    tool_schema = plan_tool_schema(horizon, watched=watched, wakeable=wakeable)
     return PromptSurface(
         system=(system_text, skills_text),
         catalog_text=catalog_text,

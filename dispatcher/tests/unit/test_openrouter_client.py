@@ -20,8 +20,9 @@ from dispatcher.tests.helpers import make_config
 
 H = 5
 SYSTEM = ("system one", "## Skills\ncatalog")
+SCHEMA = plan_tool_schema(H, watched=["turn", "walk"], wakeable=["wait"])
 SURFACE = PromptSurface(
-    system=SYSTEM, catalog_text="catalog", tool_schema=plan_tool_schema(H), registry_hash="0" * 16, skills=("sit",)
+    system=SYSTEM, catalog_text="catalog", tool_schema=SCHEMA, registry_hash="0" * 16, skills=("sit",)
 )
 USER = "## Task\nsit down"
 USAGE = {"prompt_tokens": 321, "completion_tokens": 45, "total_tokens": 366}
@@ -89,11 +90,10 @@ def test_tool_call_parsed_and_request_shape(tmp_path):
         {"role": "system", "content": [{"type": "text", "text": SYSTEM[0]}, {"type": "text", "text": SYSTEM[1]}]},
         {"role": "user", "content": USER},
     ]
-    schema = plan_tool_schema(H)
     assert body["tools"] == [
         {
             "type": "function",
-            "function": {"name": TOOL_NAME, "description": schema["description"], "parameters": schema["input_schema"]},
+            "function": {"name": TOOL_NAME, "description": SCHEMA["description"], "parameters": SCHEMA["input_schema"]},
         }
     ]
     assert set(body) == {"model", "max_tokens", "messages", "tools", "tool_choice"}

@@ -353,14 +353,14 @@ replan_after must be between 1 and 3
 === WATCH_ONLY_PLAN ===
 watch is only allowed with status PLAN
 
-=== STOP_ON_MOVE_ONLY ===
+=== OPTION_SKILLS_ONLY ===
 step 2 (detect_object): stop_on is only allowed on turn and walk steps
+
+=== OPTION_NO_SKILL ===
+step 2 (spin): no skill takes wake_on
 
 === STOP_ON_KEY ===
 step 2 stop_on
-
-=== WAKE_ON_WAIT_ONLY ===
-step 2 (walk): wake_on is only allowed on wait steps
 
 === WAKE_ON_KEY ===
 step 2 wake_on

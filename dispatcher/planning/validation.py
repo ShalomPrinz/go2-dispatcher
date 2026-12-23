@@ -16,7 +16,7 @@ from contract.vision import COCO_CLASSES
 from .. import prompts
 from ..models import ToolCall
 from ..registry import Registry
-from .plan import WAKE_SKILLS, WATCH_SKILLS, Plan
+from .plan import Plan
 from .schema import TOOL_NAME
 
 __all__ = [
@@ -51,8 +51,9 @@ def _schema_errors(e: ValidationError) -> list[str]:
     return out
 
 
-def _semantic_errors(plan: Plan) -> list[str]:
+def _semantic_errors(plan: Plan, registry: Registry) -> list[str]:
     errors: list[str] = []
+    watched, wakeable = registry.watched(), registry.wakeable()
     s = plan.status
     n = len(plan.steps)
     if s == "PLAN" and n == 0:
@@ -70,12 +71,12 @@ def _semantic_errors(plan: Plan) -> list[str]:
     if plan.watch and s != "PLAN":
         errors.append(prompts.WATCH_ONLY_PLAN)
     for i, step in enumerate(plan.steps, start=1):
-        if step.stop_on and step.skill not in WATCH_SKILLS:
-            errors.append(prompts.STOP_ON_MOVE_ONLY.format(n=i, skill=step.skill))
+        if step.stop_on and step.skill not in watched:
+            errors.append(prompts.option_not_allowed(i, step.skill, "stop_on", watched))
         key = prompts.STOP_ON_KEY.format(n=i)
         errors.extend(_unknown_class(key, name) for name in step.stops() if name not in COCO_CLASSES)
-        if step.wake_on and step.skill not in WAKE_SKILLS:
-            errors.append(prompts.WAKE_ON_WAIT_ONLY.format(n=i, skill=step.skill))
+        if step.wake_on and step.skill not in wakeable:
+            errors.append(prompts.option_not_allowed(i, step.skill, "wake_on", wakeable))
         key = prompts.WAKE_ON_KEY.format(n=i)
         names = dict.fromkeys(e.name for e in step.wake_on)
         errors.extend(_unknown_class(key, name) for name in names if name not in COCO_CLASSES)
@@ -90,7 +91,7 @@ def _unknown_class(key: str, name: str) -> str:
     return prompts.UNKNOWN_CLASS.format(key=key, name=name)
 
 
-def validate_tool_input(raw: Any, horizon: int) -> tuple[Plan | None, list[str], RejectionKind]:
+def validate_tool_input(raw: Any, horizon: int, registry: Registry) -> tuple[Plan | None, list[str], RejectionKind]:
     """Returns (plan, errors, rejection_kind). Plans are never truncated: an over-long plan is
     rejected as a whole."""
     errors: list[str] = []
@@ -111,7 +112,7 @@ def validate_tool_input(raw: Any, horizon: int) -> tuple[Plan | None, list[str],
     errors.extend(schema_errors)
 
     # 3. semantic, only if the schema passed
-    semantic_errors = _semantic_errors(plan) if plan is not None else []
+    semantic_errors = _semantic_errors(plan, registry) if plan is not None else []
     errors.extend(semantic_errors)
 
     # 4. rejection kind: horizon first
@@ -281,4 +282,4 @@ def check_reply(calls: Sequence[ToolCall], *, cut_off: bool, horizon: int, regis
         return result(None, [prompts.ERR_NO_TOOL_CALL], "no_tool_call")
     if merged.unknown:
         return result(None, [prompts.ERR_UNKNOWN_TOOL.format(name=n) for n in merged.unknown], "schema")
-    return result(*validate_tool_input(tool_input, horizon))
+    return result(*validate_tool_input(tool_input, horizon, registry))

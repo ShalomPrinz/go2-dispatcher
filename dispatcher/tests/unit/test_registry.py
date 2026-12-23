@@ -86,17 +86,25 @@ def test_catalog_matches_golden(update_golden):
 
 
 def test_registry_hash_stable_and_horizon_sensitive():
-    cat = Registry.load(SKILLS_DIR).catalog_text()
+    reg = Registry.load(SKILLS_DIR)
+    cat = reg.catalog_text()
+    skills = {"watched": reg.watched(), "wakeable": reg.wakeable()}
+
+    def text(horizon):
+        return system_text(horizon, MAX_WATCH_CLASSES, **skills)
+
+    def schema(horizon):
+        return plan_tool_schema(horizon, **skills)
 
     def h(horizon, sys=None):
-        return registry_hash(sys or system_text(horizon, MAX_WATCH_CLASSES), cat, plan_tool_schema(horizon))
+        return registry_hash(sys or text(horizon), cat, schema(horizon))
 
     h1 = h(5)
     assert h1 == h(5)
     assert len(h1) == 16 and all(c in "0123456789abcdef" for c in h1)
     assert h1 != h(3)
     # the schema alone (maxItems) changes the hash
-    assert h1 != registry_hash(system_text(5, MAX_WATCH_CLASSES), cat, plan_tool_schema(3))
+    assert h1 != registry_hash(text(5), cat, schema(3))
     assert h1 != h(5, sys="other")
 
 
@@ -215,13 +223,14 @@ def test_policy_name_mismatch(tmp_path):
     assert_registry_error(tmp_path, path.parent / "SKILL.md", "POLICY.name")
 
 
-# --- uses_vision and moves declarations (contract/docs/contract.md) ------------------
+# --- capability declarations (contract/docs/contract.md) ------------------
 
 
 def test_real_skills_declarations():
     reg = Registry.load(SKILLS_DIR)
     assert [n for n in reg.names() if reg[n].uses_vision] == ["detect_object", "wait"]
     assert [n for n in reg.names() if reg[n].moves] == ["sit", "stand", "stretch", "turn", "walk"]
+    assert (reg.watched(), reg.wakeable()) == (["turn", "walk"], ["wait"])
 
 
 def test_declarations_match_the_module(tmp_path):
