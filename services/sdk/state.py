@@ -29,15 +29,13 @@ def to_float(v: Any) -> float | None:
 
 
 def _int(v: Any) -> int | None:
+    """Anything int() or float() reads: 3, 3.7, "3", "3.0", True."""
     v = _plain(v)
-    if isinstance(v, bool) or v is None:
-        return None
-    if isinstance(v, float):
-        return int(v) if math.isfinite(v) else None
     try:
         return int(v)
-    except (TypeError, ValueError):
-        return None
+    except (TypeError, ValueError, OverflowError):
+        f = to_float(v)  # text such as "3.0"; None for NaN and infinity
+        return None if f is None else int(f)
 
 
 def _floats(v: Any, n: int) -> list[float] | None:
