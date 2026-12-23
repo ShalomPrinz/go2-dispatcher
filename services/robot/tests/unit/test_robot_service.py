@@ -17,11 +17,13 @@ import pytest
 
 from contract import wire
 from contract.schema import RobotState
-from services.robot import protocol, state_store
-from services.robot import service as robot_service
+from services.robot import lock, protocol, state_store
 from services.robot.backends import NoArmHook
 from services.robot.client import ProtocolMismatch, Refused, RobotClient, ServiceUnavailable
 from services.robot.protocol import LinkEvent, MoveTarget, StateReply
+from services.robot.service.lease import Refusal
+from services.robot.service.motion import Job, Motion
+from services.robot.service.server import serve
 from services.robot.state_store import StateStore
 from tests.helpers.fake_clock import Clock
 from tests.helpers.wait import wait_until
@@ -77,10 +79,10 @@ class Served(NamedTuple):
 
 @contextmanager
 def serving(path: str, store: StateStore) -> Iterator[Served]:
-    """``store`` and a Motion over a Recorder, served on a socket by robot_service.serve; the motion clock is
+    """``store`` and a Motion over a Recorder, served on a socket by server.serve; the motion clock is
     real."""
     robot = Recorder()
-    motion = robot_service.Motion(robot, lambda s, abort: abort.wait(s), store, NoArmHook())
+    motion = Motion(robot, lambda s, abort: abort.wait(s), store, NoArmHook())
     motion.start()
     listener = Listener(path, family=wire.FAMILY)
 
@@ -90,7 +92,7 @@ def serving(path: str, store: StateStore) -> Iterator[Served]:
                 conn = listener.accept()
             except OSError:
                 return
-            threading.Thread(target=robot_service.serve, args=(conn, store, "stub", motion), daemon=True).start()
+            threading.Thread(target=serve, args=(conn, store, "stub", motion), daemon=True).start()
 
     threading.Thread(target=accept, daemon=True).start()
     try:
@@ -186,16 +188,18 @@ def test_no_service_is_service_unavailable(tmp_path):
 
 
 def test_lock_admits_one_holder(tmp_path, monkeypatch):
-    monkeypatch.setattr(robot_service, "_lock_fd", None)
-    lock = str(tmp_path / "robot.lock")
-    assert robot_service.acquire_lock(lock)
-    held = robot_service._lock_fd
-    assert not robot_service.acquire_lock(lock)  # flock is per open file: a second open is refused
+    monkeypatch.setattr(lock, "_fd", None)
+    path = str(tmp_path / "robot.lock")
+    assert not lock.held(path)  # no file yet
+    assert lock.acquire(path) and lock.held(path)
+    held = lock._fd
+    assert not lock.acquire(path)  # flock is per open file: a second open is refused
     assert held is not None
     os.close(held)  # what process exit does
-    assert robot_service.acquire_lock(lock)
-    assert robot_service._lock_fd is not None
-    os.close(robot_service._lock_fd)
+    assert not lock.held(path)
+    assert lock.acquire(path)
+    assert lock._fd is not None
+    os.close(lock._fd)
 
 
 # --- lease ------------------------------------------------------------------------------
@@ -252,20 +256,18 @@ def test_deadline_ends_the_lease_and_stops():
     """The motion clock moves only when advanced; the test runs the deadline check itself, so the lease holds just
     before the deadline and ends at it, whatever the machine load."""
     clock, robot = Clock(), Recorder()
-    motion = robot_service.Motion(
-        robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), NoArmHook(), clock=clock
-    )
+    motion = Motion(robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), NoArmHook(), clock=clock)
     threading.Thread(target=motion._loop, daemon=True).start()
     conn = cast(wire.Conn, object())  # a lease binds to its connection by identity
-    motion.arm("t", 0.3)
+    motion.lease.arm("t", 0.3)
     job = motion.submit(conn, "t", motion.move(0.3, 0.0, 0.0, 10.0, None))
     assert wait_until(lambda: "Move" in robot.calls, timeout=10.0, interval=0.01)
     clock.advance(0.299)
-    assert not motion.end_expired_lease()
+    assert not motion.lease.end_expired_lease()
     clock.advance(0.002)
-    with pytest.raises(robot_service.Refusal, match="deadline has passed"):
+    with pytest.raises(Refusal, match="deadline has passed"):
         motion.submit(conn, "t", motion.action("StandDown"))
-    assert motion.end_expired_lease()
+    assert motion.lease.end_expired_lease()
     assert job.done.wait(5.0) and job.reply is not None
     assert job.reply["error"]["code"] == protocol.ERR_ABORTED and "lease deadline" in job.reply["error"]["message"]
     assert stopped_after_moving(robot)
@@ -275,32 +277,32 @@ def test_arm_runs_its_hook_between_the_old_lease_and_the_new_one():
     """clear runs before the used lease's StopMove, arm after it and before the new lease; a ValueError from arm
     refuses the arm and leaves no lease."""
     robot, seen = Recorder(), []
-    motion: robot_service.Motion
+    motion: Motion
 
     class Hook:
         def clear(self) -> None:
-            seen.append(("clear", list(robot.calls), motion._lease is None))
+            seen.append(("clear", list(robot.calls), motion.lease._lease is None))
 
         def arm(self) -> None:
-            seen.append(("arm", list(robot.calls), motion._lease is None))
+            seen.append(("arm", list(robot.calls), motion.lease._lease is None))
             if len(seen) == 6:
                 raise ValueError("bad fault file")
 
-    motion = robot_service.Motion(robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), Hook())
+    motion = Motion(robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), Hook())
     threading.Thread(target=motion._loop, daemon=True).start()
     conn = cast(wire.Conn, object())
-    motion.arm("t1", 5.0)
+    motion.lease.arm("t1", 5.0)
     job = motion.submit(conn, "t1", motion.move(0.3, 0.0, 0.0, 10.0, None))
     assert wait_until(lambda: "Move" in robot.calls, timeout=10.0, interval=0.01)
-    motion.arm("t2", 5.0)
+    motion.lease.arm("t2", 5.0)
     assert job.done.wait(5.0)
     stop = robot.calls.index("StopMove")
     assert seen[2] == ("clear", robot.calls[:stop], False) and seen[3] == ("arm", robot.calls[: stop + 1], True)
-    assert motion._lease is not None and motion._lease.token == "t2"
+    assert motion.lease._lease is not None and motion.lease._lease.token == "t2"
     with pytest.raises(ValueError, match="bad fault file"):
-        motion.arm("t3", 5.0)
-    assert motion._lease is None
-    with pytest.raises(robot_service.Refusal, match="no lease"):
+        motion.lease.arm("t3", 5.0)
+    assert motion.lease._lease is None
+    with pytest.raises(Refusal, match="no lease"):
         motion.submit(conn, "t3", motion.action("StandDown"))
 
 
@@ -353,18 +355,18 @@ def test_an_action_never_starts_after_a_stop_and_a_stop_during_it_is_resent():
     class StopDuringStretch(Recorder):
         def Stretch(self) -> int:
             super().Stretch()
-            motion.halt("stop op")  # what a handler thread does while the action waits for its reply
+            motion.lease.halt("stop op")  # what a handler thread does while the action waits for its reply
             return 0
 
     robot = StopDuringStretch()
-    motion = robot_service.Motion(robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), NoArmHook())
-    job = robot_service.Job(run=motion.action("Stretch"))
-    motion._job = job
+    motion = Motion(robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), NoArmHook())
+    job = Job(run=motion.action("Stretch"))
+    motion.lease._running = job
     assert job.run(job)["error"]["code"] == protocol.ERR_ABORTED
     assert robot.calls == ["Stretch", "StopMove", "StopMove"]
-    late = robot_service.Job(run=motion.action("StandDown"))
-    motion._job = late
-    motion.halt("stop op")
+    late = Job(run=motion.action("StandDown"))
+    motion.lease._running = late
+    motion.lease.halt("stop op")
     assert late.run(late)["error"]["code"] == protocol.ERR_ABORTED
     assert "StandDown" not in robot.calls
 
@@ -410,19 +412,17 @@ def test_a_later_successful_stop_clears_the_record(service):
 def test_disarm_reports_the_failed_stop_at_the_deadline():
     """The motion clock moves only when advanced and the test runs the deadline check itself."""
     clock, robot = Clock(), Recorder()
-    motion = robot_service.Motion(
-        robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), NoArmHook(), clock=clock
-    )
+    motion = Motion(robot, lambda s, abort: abort.wait(s), StateStore(lambda m: m), NoArmHook(), clock=clock)
     threading.Thread(target=motion._loop, daemon=True).start()
     conn = cast(wire.Conn, object())  # a lease binds to its connection by identity
-    motion.arm("t", 0.3)
+    motion.lease.arm("t", 0.3)
     robot.stops = [7]
     job = motion.submit(conn, "t", motion.move(0.3, 0.0, 0.0, 10.0, None))
     assert wait_until(lambda: "Move" in robot.calls, timeout=10.0, interval=0.01)
     clock.advance(0.3)
-    assert motion.end_expired_lease()
+    assert motion.lease.end_expired_lease()
     assert job.done.wait(5.0) and job.reply is not None
-    failed = motion.disarm()
+    failed = motion.lease.disarm()
     assert job.reply["error"]["code"] == protocol.ERR_ABORTED
     assert failed is not None and (failed.reason, failed.ret) == ("lease deadline", 7)
 
