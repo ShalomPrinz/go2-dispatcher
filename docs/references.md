@@ -18,11 +18,11 @@ External sources the project depends on or builds on.
 
 ## Baseline and predecessor
 
-- **OpenClaw documentation** — https://docs.openclaw.ai — The runtime the predecessor used, and the system-level baseline for the study ([project.md](project.md#openclaw-as-a-system-level-baseline)).
+- **OpenClaw documentation** — https://docs.openclaw.ai — The runtime the predecessor used, and the system this one is compared with in the study ([project.md](project.md#openclaw-as-a-system-level-baseline)).
 - **OpenClaw tool-loop detection** — https://docs.openclaw.ai/tools/loop-detection — Shows that OpenClaw's only loop guard is repetition-based and off by default, part of the case for a purpose-built dispatcher ([architecture.md](architecture.md#why-a-purpose-built-dispatcher)).
 - **Predecessor repository** — https://github.com/TamirAshwal/Go2 — Source of the ported skill logic (`walk`, `sit`, `stretch`, `detect_object`).
 
 ## Papers
 
-- **OpenGo** — A parameterised skill library on a real Go2. Found medium granularity (fixed functions, LLM-tuned parameters) to be the best trade-off; the motivation for the main study's granularity conditions ([project.md](project.md#main-study)).
+- **OpenGo** — A parameterised skill library on a real Go2. Found medium granularity (fixed functions, LLM-tuned parameters) to be the best trade-off between flexible but slow primitives and efficient but opaque macros. Related work on the same robot; this project does not vary granularity ([project.md](project.md#study-design)).
 - **DoReMi** — Detecting and recovering from misalignment between plan and execution; the conceptual basis for the dispatcher's verification layer ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#verification)).

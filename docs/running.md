@@ -176,7 +176,7 @@ Each model call has its own progress message, a round: `🔵 Thinking...` while 
 | StopMove | `🛑 StopMove sent ({seconds:.1f}s)` or `❌ <b>StopMove failed</b> ({seconds:.1f}s)` |
 | state stream | one robot line, always last, in the newest message only ([below](#robot-line)) |
 
-A rejected-plan line ends in `asking again` when the model is called again and in `giving up` when the rejection ends the task (`LLM_INVALID`, or the failure budget). The line waits for that next event, which follows the rejection at once. Left out: token counts, `Thought for …` timing, infrastructure retries, validation errors, skill error messages, internal errors and the posture line. They are in the run log and the CLI trace. The texts are fixed (`PROGRESS_*` in `dispatcher/transports/texts.py`) and identical across conditions. They are not part of the prompt surface, so they do not change the registry hash. If a message grows past 4000 characters, its oldest lines are replaced by `({n} earlier lines omitted)`. Every line is whole markup (each tag opens and closes in the same line), so dropping lines never cuts a tag.
+A rejected-plan line ends in `asking again` when the model is called again and in `giving up` when the rejection ends the task (`LLM_INVALID`, or the failure budget). The line waits for that next event, which follows the rejection at once. Left out: token counts, `Thought for …` timing, infrastructure retries, validation errors, skill error messages, internal errors and the posture line. They are in the run log and the CLI trace. The texts are fixed (`PROGRESS_*` in `dispatcher/transports/texts.py`) and identical in every study run. They are not part of the prompt surface, so they do not change the registry hash. If a message grows past 4000 characters, its oldest lines are replaced by `({n} earlier lines omitted)`. Every line is whole markup (each tag opens and closes in the same line), so dropping lines never cuts a tag.
 
 The pump makes one Telegram call (an edit or a new message) at a time, at most one per second (`EDIT_INTERVAL_S` in `dispatcher/transports/telegram_progress.py`, tunable); events in between are merged into the next call. It edits a message only when its rendered text differs from the text of its last successful send or edit, and it sends the next round's message only after the older message shows its final text. When the task ends, the last state is sent, then the outcome text follows as a new message. A failed call prints `Warning: Telegram progress update failed: {ExceptionType}.` to stderr and is skipped; the next event tries again, and the task is not affected. The progress is `dispatcher/transports/telegram_progress.py`, the bot's run-log observer ([run-log.md](../dispatcher/docs/run-log.md#observers)). Its `emit` only changes the text and wakes a sender on the bot's event loop. It never waits for Telegram, so sending does not slow the loop or the stop path and is not part of any measured LLM or step latency.
 
@@ -284,11 +284,11 @@ Stub faults (`stub.faults`, `--fault STEP:KIND`) are described in [service.md](.
 
 ## Switching skill sets
 
-The registry loads every subfolder of `skills.dir` (default `skills`) that contains a `SKILL.md`, and skips the others (`runtime/`, `docs/`, `tests/` in the built-in set). To try a different skill set (for example another granularity tier), make a new folder with its own skill folders (`SKILL.md` and `skill.toml` each) and point the config at it:
+The registry loads every subfolder of `skills.dir` (default `skills`) that contains a `SKILL.md`, and skips the others (`runtime/`, `docs/`, `tests/` in the built-in set). To try a different skill set, make a new folder with its own skill folders (`SKILL.md` and `skill.toml` each) and point the config at it:
 
 ```toml
 [skills]
-dir = "skill_sets/fine"
+dir = "skill_sets/other"
 ```
 
 The registry hash changes with the catalog, so runs with different skill sets can be told apart in `index.jsonl`. Check a skill set with `go2 --config ... catalog`. A bad skill set exits 2 with `Registry error: <message naming the file>`. The `SKILL.md` and `skill.toml` formats are in [contract.md](../contract/docs/contract.md#skill-files).

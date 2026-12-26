@@ -1,6 +1,6 @@
 # Run log
 
-Every task writes a complete JSONL log. It is the dataset for the study ([project.md](../../docs/project.md)): tokens, latency and replanning are all computed from it, and it holds the exact prompts and every robot state sample. The record types and their fields are a contract: analysis scripts depend on them, so a change here is a change to the dataset.
+Every task writes a complete JSONL log. It is this system's dataset for the study ([project.md](../../docs/project.md)): tokens, latency and replanning are all computed from it, and it holds the exact prompts and every robot state sample. The record types and their fields are a contract: analysis scripts depend on them, so a change here is a change to the dataset.
 
 What counts as a failure, an LLM call or a rejection is defined in [loop-and-context.md](loop-and-context.md#what-counts); this page says where each is recorded.
 

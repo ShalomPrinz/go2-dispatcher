@@ -4,7 +4,7 @@
 
 A final-year, full-year capstone project at Bar-Ilan University. The lab's Unitree **Go2 EDU** quadruped is controlled in natural language: an operator writes a task in Telegram (or on the CLI), an LLM turns it into a plan of skill calls, and each skill drives the robot through the Unitree SDK over DDS. There is no ROS.
 
-The dispatcher is also a measurement instrument. Every task writes a complete run log ([run-log.md](../dispatcher/docs/run-log.md)) from which tokens, latency and replanning can be computed. That log is the dataset for the study below, so many design choices favour comparable measurements over convenience (see [architecture.md](architecture.md#design-decisions)).
+The dispatcher is also a measurement instrument. Every task writes a complete run log ([run-log.md](../dispatcher/docs/run-log.md)) from which tokens, latency and replanning can be computed. That log is this system's data for the study below, so many design choices favour comparable measurements over convenience (see [architecture.md](architecture.md#design-decisions)).
 
 Scope: simulation (a stub backend) for development and phase-one characterisation; the participant study (below) runs on the real robot. The student has computer-science coursework but no hands-on control or RL background, so the design favours simple, inspectable mechanisms over clever ones.
 
@@ -28,33 +28,33 @@ The goal is a paper that proposes the design and tests it. A design that only wo
 
 ### Main study
 
-Proposed by the advisor. Participants interact with the Go2 under several **skill-library granularities**: atomic, medium and composite. Measures:
+The study compares two systems that control the same Go2:
 
-- dispatcher load: tokens, replanning frequency, latency;
-- subjective trust and interaction quality.
+- **this system**, purpose-built for the task;
+- **a plain OpenClaw agent** that gets the skills as a catalog.
 
-Motivating paper: **OpenGo**, a parameterised skill library on a real Go2 ([references.md](references.md)). It found medium granularity (fixed execution functions with LLM-tunable parameters) to be the sweet spot. Low-level primitives are flexible but slow, context-hungry and accumulate errors; high-level macros are efficient but opaque and cannot adapt mid-execution.
+**What is compared** (user decision). The skills are the same on both sides. Everything this system adds around them is part of what is compared: planning, the fixed-slot context, verification, the warm vision service and the stop path. Such a feature stays on this side only, even where OpenClaw could be given it.
 
-The current skill set (seven skills) is the atomic tier. Other tiers are loaded as separate skill folders (`skills.dir`, [configuration.md](configuration.md)); building them is on the [roadmap](roadmap.md#future-ideas).
+Measures:
 
-The **planning horizon** (maximum steps per plan) is one config value. Horizon 1, k and "large" give one-step, batch and full-plan behaviour on the same code path.
+- objective, from the logs: tokens and latency on both systems, and replanning frequency on this one (OpenClaw has no plans);
+- subjective trust and interaction quality of the participants. How they are measured is [open](roadmap.md#open-questions).
 
 ### Study design
 
 - **Two phases.** Phase one characterises the system objectively, in simulation and from run logs, before any human participants are involved. Phase two is the participant study.
-- **Granularity and horizon are independent variables.** Varying both at once makes effects impossible to attribute. The experiment design must decide how they are crossed (open, [roadmap](roadmap.md#open-questions)).
+- **Skill granularity and planning horizon are not study variables** (user decision). Both systems use the one built-in set of seven skills, and no medium or composite skill sets are planned. Both stay plain configuration of this system: `skills.dir` selects the skill folder, and `loop.planning_horizon` is the maximum steps per plan, where 1, k and "large" give one-step, batch and full-plan behaviour on the same code path ([configuration.md](configuration.md)).
 - Experiments run only after the v2 plan is implemented, including escalation on a `failed` verdict ([roadmap](roadmap.md#v2-plan)). Everything that gates them, including the still-undesigned participant protocol, task set and trust measure, is listed in [roadmap.md](roadmap.md#before-experiments).
 - **Latency target: 4 s or less per LLM call**, set by the advisor. It is read as the median `total_ms` across all call types, with p90 reported beside it, because a median alone would hide a long worst case. `go2 report` computes it ([run-log.md](../dispatcher/docs/run-log.md#computing-the-study-metrics)).
 
 ### OpenClaw as a system-level baseline
 
-OpenClaw (the runtime the predecessor used) is included as a **system-level** baseline. Why this project does not run on OpenClaw is explained in [architecture.md](architecture.md#why-a-purpose-built-dispatcher).
+OpenClaw (the runtime the predecessor used) is the other side of the comparison: a **system-level** baseline, set against this system as a whole. Why this project does not run on OpenClaw is explained in [architecture.md](architecture.md#why-a-purpose-built-dispatcher).
 
 - The baseline is **OpenClaw 2**, set up and run by the student with this project's skills. The predecessor's original OpenClaw install is not used: OpenClaw has moved to version 2, and a baseline on the old version would not use the same skills. Setting it up comes after this system runs smoothly on the robot.
 - Assumption: every experimental task can run on both systems.
-- Open: whether OpenClaw runs under one granularity condition or all of them. Decide when designing the task set ([roadmap](roadmap.md#open-questions)).
-- **What is compared.** Only "first call" and "later calls" exist on both systems: OpenClaw has no plans, so the finer call types apply to this system only. One call here can plan several steps, while an agent runtime may call the model per step, so per-call latency alone misleads. The headline numbers are therefore per task: time to first motion and total model wait. Whether OpenClaw 2's logs give per-call latency and tokens is not yet verified; if they do not, a logging proxy in front of the model API captures both.
-- **Progress messages match.** The OpenClaw side shows Telegram progress at the same level of detail as this system ([running.md](running.md#progress-message)): plan, current step, outcome. Progress changes how long a wait feels, so a difference would skew the trust and interaction measures. If OpenClaw 2 cannot match it, the difference is reported as part of the comparison.
+- **Latency numbers.** Only "first call" and "later calls" exist on both systems: OpenClaw has no plans, so the finer call types apply to this system only. One call here can plan several steps, while an agent runtime may call the model per step, so per-call latency alone misleads. The headline numbers are therefore per task: time to first motion and total model wait. Whether OpenClaw 2's logs give per-call latency and tokens is not yet verified; if they do not, a logging proxy in front of the model API captures both.
+- **Progress messages match** (under review, [roadmap](roadmap.md#open-questions)). The OpenClaw side shows Telegram progress at the same level of detail as this system ([running.md](running.md#progress-message)): plan, current step, outcome. Progress changes how long a wait feels, so a difference would skew the trust and interaction measures. If OpenClaw 2 cannot match it, the difference is reported as part of the comparison.
 - **Caveat for any write-up:** requiring an explicit plan changes model behaviour, and the two systems also differ in context design, prompt, compaction and loop. Differences are therefore attributed to the **system as a whole**, never to planning or to any single component.
 
 ### What the predecessor's logs show
@@ -83,7 +83,7 @@ Analysis of the predecessor's OpenClaw session logs: 23 sessions and 105 runs, a
 
 What the logs imply for the baseline. Details of the harness are decided when it is set up; the task set is settled with the advisor ([roadmap](roadmap.md#open-questions)).
 
-- **Tune the baseline.** Reduced tools rather than the full default profile, so the comparison is not against a strawman; the full tool profile would otherwise count against OpenClaw for avoidable reasons. The skill docs load OpenClaw's default way (names and descriptions in the prompt, the full `SKILL.md` read when needed), because the study compares how each system uses a catalog as an agent runtime normally loads it (user decision). Rejected: inlining the skill docs in the workspace prompt, which would hand OpenClaw a catalog prepared for it. Report what was tuned.
+- **Tune the baseline.** Reduced tools rather than the full default profile, so the comparison is not against a strawman; the full tool profile would otherwise count against OpenClaw for avoidable reasons. The skill docs load OpenClaw's default way (names and descriptions in the prompt, the full `SKILL.md` read when needed), because the baseline is a plain OpenClaw agent, and that is how one normally loads skills (user decision). Rejected: inlining the skill docs in the workspace prompt, which would hand OpenClaw a catalog prepared for it. Report what was tuned.
 - **Pin and log the settings** that move the numbers: tool profile, thinking level, session reset, heartbeat, cache retention and exec `yieldMs` (at 10,000 ms, skills longer than that return control while still running). The predecessor set almost none of these.
 - **Session policy.** A fresh session per task adds startup delay; a shared session grows the context and allows earlier tasks to affect later ones. Choose one, state it, and measure its effect on first motion.
 - **Multi-skill tasks.** Task time grows fastest here, and the logs have only 10 such tasks, so the task set needs more. Candidates: find three distinct objects and then take a posture; search for a hidden object within a radius; find a person, approach, wait and return; a 360° scan. Both sides have `wait`; only this system can end a wait early on an object (`wake_on`).
@@ -97,11 +97,13 @@ What the logs imply for the baseline. Details of the harness are decided when it
 
 ### Running the skills on OpenClaw
 
-OpenClaw 2 gets a standalone skill catalog generated from this project's `skills/` folder, with a copy of the SDK package both systems share (`services/sdk/`, [sdk.md](../services/sdk/docs/sdk.md)), and nothing else of this system (user decisions, 2026-12-13 and, for the SDK package, 2026-12-23). The study asks how well each system uses a given skill catalog, so OpenClaw gets the catalog the way an agent runtime normally would, not this system's design. The generator, the clean `SKILL.md`, the direct runtime and what stays on OpenClaw's side are in [openclaw.md](../skills/openclaw/docs/openclaw.md); the skill module split it copies is in [skills.md](../skills/docs/skills.md#design-decisions), and the runtime's two safety guards in [safety.md](safety.md#the-openclaw-catalog).
+OpenClaw 2 gets a standalone skill catalog generated from this project's `skills/` folder, with a copy of the SDK package both systems share (`services/sdk/`, [sdk.md](../services/sdk/docs/sdk.md)), and nothing else of this system (user decisions, 2026-12-13 and, for the SDK package, 2026-12-23). The baseline is a plain OpenClaw agent with the same skills ([main study](#main-study)), so OpenClaw gets the catalog the way an agent runtime normally would, not this system's design. The generator, the clean `SKILL.md`, the direct runtime and what stays on OpenClaw's side are in [openclaw.md](../skills/openclaw/docs/openclaw.md); the skill module split it copies is in [skills.md](../skills/docs/skills.md#design-decisions), and the runtime's two safety guards in [safety.md](safety.md#the-openclaw-catalog).
 
 ### Not a research question
 
 "Does explicit planning help?" is explicitly **not** a research question. No internal step-by-step baseline is planned, and the OpenClaw comparison cannot answer it either (see the caveat above).
+
+Skill granularity and planning horizon are not research questions either ([study design](#study-design)).
 
 ## People and roles
 

@@ -1,6 +1,6 @@
 """Fixed texts of the CLI and Telegram transports (docs/running.md).
 
-The model never reads them, so they are outside the prompt surface; they stay identical across conditions.
+The model never reads them, so they are outside the prompt surface; they stay identical in every study run.
 Telegram texts are HTML (parse_mode HTML); the emoji is the colour code (docs/running.md).
 """
 

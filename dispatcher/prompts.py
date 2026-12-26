@@ -2,7 +2,7 @@
 
 Operator outcome texts are in operator_messages.py, transport texts in transports/texts.py; console diagnostics,
 start-up errors, the tool schema and the step-line shapes stay in their modules.
-Wording is draft (docs/roadmap.md) and must stay identical across experimental conditions.
+Wording is draft (docs/roadmap.md) and must stay identical in every study run.
 """
 
 from __future__ import annotations
