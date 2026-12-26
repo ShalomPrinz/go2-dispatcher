@@ -5,26 +5,18 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import sys
 import time
 import traceback
 from collections.abc import Callable
-from typing import Any, NoReturn
+from typing import NoReturn
 
+from . import stop
 from .interface import ErrorCode, SkillOutcome, describe_exception
 from .state import read_state
 from .values import MOVE_LIMITS
 
 SCHEMA_VERSION = 2
-
-
-class Terminated(Exception):
-    """SIGTERM arrived: raised in the main thread so a running move still sends StopMove."""
-
-
-def _terminate(signum: int, frame: Any) -> NoReturn:
-    raise Terminated(f"signal {signum}")
 
 
 def beyond_limit(name: str, params: dict) -> SkillOutcome | None:
@@ -61,16 +53,17 @@ def run_skill(name: str, body: Callable[[dict], SkillOutcome]) -> NoReturn:
     one JSON line and exit 0 if ok, else 1. Any exception, a missing or wrong param included, is ``exception``."""
     out = os.dup(1)
     os.dup2(2, 1)  # SDK prints go to stderr; the JSON line is the only stdout
-    signal.signal(signal.SIGTERM, _terminate)
     t0 = time.monotonic()
     states = _States()
     try:
+        stop.install()
         params = json.loads(sys.argv[1])
         if not isinstance(params, dict):
             raise TypeError("params must be a JSON object")
         outcome = beyond_limit(name, params)
         if outcome is None:
             states.take("before")
+            stop.check()  # take() records a SIGTERM as a state error
             outcome = body(params)
             states.take("after")
     except Exception as e:
