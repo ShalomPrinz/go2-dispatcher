@@ -1,6 +1,6 @@
 """The robot service protocol (services/robot/docs/service.md): JSON messages on persistent connections, encoded as
 contract/wire.py does, the service's lifecycle constants and the utilities' descriptors. Standard library, contract,
-services.robot.state_store and services.sdk.constants only; imported by the service, by its client
+services.robot.state_store and services.sdk.constants and target only; imported by the service, by its client
 (services/robot/client.py), by skills and by the dispatcher."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from contract.policy import SkillPolicy
 from contract.schema import RobotState
 from services.robot.state_store import Reading
 from services.sdk.constants import SPORT_CLIENT_TIMEOUT_S
+from services.sdk.target import MoveTarget
 
 SERVICE_MODULE = "services.robot.service"  # the ``python -m`` target; the dispatcher starts it without importing it
 READY_LINE = "ready"
@@ -73,25 +74,10 @@ def state_message(op: str, reading: Reading | None) -> dict:
     return message(op, state=asdict(reading.state), rx_mono=reading.rx_mono, link=reading.link)
 
 
-@dataclass(frozen=True, kw_only=True)
-class MoveTarget:
-    """A ``move``'s stop condition, read from the state each tick; exactly one of ``yaw_rad`` (the yaw change in
-    radians, signed, CCW +) and ``distance_m`` (the planar distance from the start position, > 0, direction not
-    checked) is set. ``lead_s``: the start-ramp time added when no fresh reading is available at the start and the
-    move runs open loop."""
-
-    lead_s: float
-    yaw_rad: float | None = None
-    distance_m: float | None = None
-
-    def __post_init__(self) -> None:
-        if (self.yaw_rad is None) == (self.distance_m is None):
-            raise ValueError("a MoveTarget sets exactly one of yaw_rad and distance_m")
-
-    def wire(self) -> dict[str, float]:
-        """The ``target`` object of a ``move`` request: ``lead_s`` and the one condition that is set."""
-        key, value = ("yaw_rad", self.yaw_rad) if self.yaw_rad is not None else ("distance_m", self.distance_m)
-        return {key: value, "lead_s": self.lead_s}  # pyright: ignore[reportReturnType]
+def target_fields(target: MoveTarget) -> dict[str, float]:
+    """The ``target`` object of a ``move`` request: ``lead_s`` and the one condition that is set."""
+    key, value = ("yaw_rad", target.yaw_rad) if target.yaw_rad is not None else ("distance_m", target.distance_m)
+    return {key: value, "lead_s": target.lead_s}  # pyright: ignore[reportReturnType]
 
 
 @dataclass(frozen=True)

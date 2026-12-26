@@ -20,11 +20,12 @@ from contract.schema import RobotState
 from services.robot import lock, protocol, state_store
 from services.robot.backends import NoArmHook
 from services.robot.client import ProtocolMismatch, Refused, RobotClient, ServiceUnavailable
-from services.robot.protocol import LinkEvent, MoveTarget, StateReply
+from services.robot.protocol import LinkEvent, StateReply
 from services.robot.service.lease import Refusal
 from services.robot.service.motion import Job, Motion
 from services.robot.service.server import serve
 from services.robot.state_store import StateStore
+from services.sdk.target import MoveTarget
 from tests.helpers.fake_clock import Clock
 from tests.helpers.wait import wait_until
 

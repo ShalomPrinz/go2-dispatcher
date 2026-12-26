@@ -12,7 +12,6 @@ from pathlib import Path
 from contract.constants import YAW_SIGN
 from contract.manifest import SKILL_FILE, ParamSpec, SkillManifest, parse_skill
 from contract.vision import COCO_CLASSES
-from skills.openclaw.texts import OPEN_LOOP_SECTIONS
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -132,10 +131,9 @@ def _write_launcher(out: Path, python: str, names: list[str]) -> None:
 
 
 def skill_md(skill: SkillManifest) -> str:
-    """The clean SKILL.md: name and description, the body sections (open-loop Effect and Limits where kept here),
-    then the parameters and one How to run line."""
+    """The clean SKILL.md: name and description, the source's body sections, then the parameters and one How to
+    run line."""
     sections = {s.heading: s.text for s in skill.sections}
-    sections.update(OPEN_LOOP_SECTIONS.get(skill.name, {}))
     sections["Parameters"] = _params_text(skill.params)
     with_params = " with every parameter in the JSON object;" if skill.params else ";"
     sections["How to run"] = (

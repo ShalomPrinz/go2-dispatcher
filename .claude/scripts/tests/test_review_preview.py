@@ -84,6 +84,7 @@ def test_safety_files_and_contract_surfaces_outside_the_dispatcher(repo: Path) -
         "services/robot/backends/real.py",
         "services/backend/dds.py",
         "services/sdk/clients.py",
+        "services/sdk/move.py",
     )
     others = ("services/robot/protocol.py", "services/vision/protocol.py", "services/backend/tests/test_dds.py")
     for rel in (*files, *others):
