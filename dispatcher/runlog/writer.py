@@ -22,7 +22,6 @@ from .events import (
     LlmRetry,
     PlanInvalid,
     PlanRecord,
-    PreconditionFailed,
     StepRecord,
     StepStart,
     StopMove,
@@ -194,8 +193,6 @@ class RunLog:
                     failures=event.failures,
                     posture=event.posture,
                 )
-            case PreconditionFailed():
-                self._write("precondition_failed", **event.failure.model_dump(mode="json"))
             case StopRequested():
                 self._write("stop_requested", source=event.source, during=event.during)
             case StopMove():

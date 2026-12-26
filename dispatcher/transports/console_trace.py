@@ -20,7 +20,6 @@ from ..runlog.events import (
     LlmRetry,
     PlanInvalid,
     PlanRecord,
-    PreconditionFailed,
     StepRecord,
     StepStart,
     StopMove,
@@ -174,10 +173,6 @@ class ConsoleTrace:
                 if sr.dispatch is not None:
                     line += self._style(f" ({_secs(sr.duration_ms)})", DIM)
                 self._close(line)
-            case PreconditionFailed(failure=failure):
-                call = format_call(failure.ref.skill, failure.ref.params, self._registry)
-                needs = " or ".join(failure.requires)
-                self._close(self._style(f"✗ {call} not run: needs {needs}, posture is {failure.posture}", RED))
             case StopRequested():  # the CLI prints "Stopping." next
                 self._close(self._style(f"■ Stop requested ({event.source}, during {event.during})", YELLOW))
             case StopMove(result=smr):
