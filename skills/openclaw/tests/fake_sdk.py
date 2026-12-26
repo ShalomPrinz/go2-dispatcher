@@ -1,12 +1,16 @@
 """A fake SDK and detector stack for the catalog's direct runtime, installed by a sitecustomize in the skill process
 (skills/openclaw/docs/openclaw.md#tests). Each client call is a JSON line in $FAKE_SDK_LOG; FAKE_SDK_AVOIDANCE=stuck
-keeps obstacle avoidance off, and FAKE_SDK_MODULES names a file that gets the loaded project modules' files at exit.
-time.sleep returns at once."""
+keeps obstacle avoidance off, FAKE_SDK_POSE=missing leaves position and imu_rpy out of the state messages,
+FAKE_SDK_SIGTERM_AFTER sends SIGTERM in that command period, and FAKE_SDK_MODULES names a file that gets the loaded
+project modules' files at exit. time.sleep returns at once, after moving the robot at the last Move's velocity for that
+time and publishing its pose."""
 
 from __future__ import annotations
 
 import json
+import math
 import os
+import signal
 import sys
 import threading
 import time
@@ -18,12 +22,44 @@ STATE_PERIOD_S = 0.01
 FRAME_SHAPE = (1080, 1920, 3)
 PERSON_BOX = [860.0, 400.0, 1060.0, 800.0]  # x1, y1, x2, y2 on the camera axis
 PERSON_CONF = 0.9
+REPLY_TIMEOUT = 3104  # the SDK's code for a call with no reply
 
 
 def _record(*call: Any) -> int:
     with open(os.environ["FAKE_SDK_LOG"], "a") as f:
         f.write(json.dumps(call) + "\n")
     return 0
+
+
+class _Robot:
+    """The pose the state messages report: time.sleep integrates the last Move's velocity until StopMove."""
+
+    def __init__(self) -> None:
+        self.velocity = (0.0, 0.0, 0.0)
+        self.x = self.y = self.yaw = 0.0
+        self.periods = 0  # sleeps with a velocity set
+        self.handlers: list[Any] = []
+
+    def message(self) -> SportModeState_:
+        msg = SportModeState_()
+        if os.environ.get("FAKE_SDK_POSE") != "missing":
+            msg.position = (self.x, self.y, msg.body_height)
+            msg.imu_state = types.SimpleNamespace(rpy=(0.0, 0.0, math.remainder(self.yaw, math.tau)))
+        return msg
+
+    def sleep(self, seconds: float) -> None:
+        vx, vy, vyaw = self.velocity
+        self.x += vx * seconds  # a walk keeps the heading at 0, so the body frame is the world frame
+        self.y += vy * seconds
+        self.yaw += vyaw * seconds
+        self.periods += any(self.velocity)
+        if str(self.periods) == os.environ.get("FAKE_SDK_SIGTERM_AFTER"):
+            os.kill(os.getpid(), signal.SIGTERM)
+        for handler in self.handlers:
+            handler(self.message())
+
+
+_robot = _Robot()
 
 
 class _Client:
@@ -36,6 +72,7 @@ class _Client:
 
 class SportClient(_Client):
     def StopMove(self) -> int:
+        _robot.velocity = (0.0, 0.0, 0.0)
         return _record("StopMove")
 
     def StandDown(self) -> int:
@@ -52,8 +89,14 @@ class SportClient(_Client):
 
 
 class ObstaclesAvoidClient(_Client):
-    def SwitchGet(self) -> tuple[int, bool]:
+    def SwitchGet(self) -> tuple[int, bool | None]:
         _record("SwitchGet")
+        # FAKE_SDK_SIGTERM_IN=SwitchGet: SIGTERM in the first call, swallowed as in the real SDK's reply wait
+        if os.environ.pop("FAKE_SDK_SIGTERM_IN", None) == "SwitchGet":
+            try:
+                signal.raise_signal(signal.SIGTERM)
+            except:  # noqa: E722
+                return REPLY_TIMEOUT, None
         return 0, os.environ.get("FAKE_SDK_AVOIDANCE") != "stuck"
 
     def SwitchSet(self, on: bool) -> int:
@@ -63,6 +106,7 @@ class ObstaclesAvoidClient(_Client):
         return _record("UseRemoteCommandFromApi", on)
 
     def Move(self, vx: float, vy: float, vyaw: float) -> int:
+        _robot.velocity = (vx, vy, vyaw)
         return _record("Move", vx, vy, vyaw)
 
 
@@ -75,24 +119,29 @@ class SportModeState_:
     body_height = 0.3
     mode = 0
     gait_type = 0
-    position = (0.0, 0.0, 0.0)
+    position: Any = None
     velocity = (0.0, 0.0, 0.0)
     yaw_speed = 0.0
     error_code = 0
-    imu_state = types.SimpleNamespace(rpy=(0.0, 0.0, 0.0))
+    imu_state: Any = None
 
 
 class ChannelSubscriber:
     def __init__(self, topic: str, msg_type: type) -> None:
-        self._msg = msg_type()
+        pass
 
     def Init(self, handler: Any, queue_len: int) -> None:
+        _robot.handlers.append(handler)
+
         def publish() -> None:
             while True:
-                handler(self._msg)
+                handler(_robot.message())
                 _real_sleep(STATE_PERIOD_S)
 
         threading.Thread(target=publish, daemon=True).start()
+        # FAKE_SDK_SIGTERM_IN=state: SIGTERM during the state_before read, which opens the subscription
+        if os.environ.get("FAKE_SDK_SIGTERM_IN") == "state":
+            signal.raise_signal(signal.SIGTERM)
 
 
 class _Image:
@@ -141,4 +190,4 @@ def install() -> None:
     _module("ultralytics", YOLO=YOLO)
     _module("cv2", IMREAD_COLOR=1, imdecode=lambda buf, flag: _Image())
     _module("numpy", uint8="uint8", frombuffer=lambda data, dtype: data)
-    time.sleep = lambda seconds: None
+    time.sleep = _robot.sleep

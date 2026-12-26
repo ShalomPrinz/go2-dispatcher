@@ -39,7 +39,7 @@ Use `catalog` to see exactly what the model is sent before any task text. The ha
 
 ### Output
 
-`run` prints a live trace of the task to stderr; it is its only task output, and stdout carries no outcome text. One line per event: `Thinking...` while the model is called, then a dim `Thought for 5.3s · {uncached} in uncached / {equiv} in equiv / {out} out tokens`, with the same two input figures as `go2 report` ([report.md](../analysis/docs/report.md)): `in uncached` is the input as logged (for Anthropic `input_tokens`, which leaves out cached tokens) and `in equiv` the uncached-equivalent input, the whole prompt (for Anthropic `input_tokens` plus the cache reads and writes, a null count as 0; for OpenRouter `prompt_tokens`, so both are equal) ([run-log.md](../dispatcher/docs/run-log.md#llm_response)); the plan, one step per line (a `DONE`, `ABORT` or `ASK` plan shows its message); `▶ skill(params)` while a step runs, then `✓` or `✗` with the step rendered as in the LLM context ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#user-message)) and its duration; infrastructure retries, rejected plans, a step not run for its precondition (`✗ skill(params) not run: needs {postures}, posture is {posture}`), stop requests, StopMove and internal errors; and a bold summary as the last line (outcome, LLM calls, steps, tokens, duration). When the task ends without a plan line that showed its message (`STOPPED`, a budget, `LLM_INVALID`, an error), the operator message is printed once just before the summary, in the same color. A task that ends `ASKED` prints `Question: {question}` there, and its two last lines are yellow instead of red (green for `DONE`):
+`run` prints a live trace of the task to stderr; it is its only task output, and stdout carries no outcome text. One line per event: `Thinking...` while the model is called, then a dim `Thought for 5.3s · {uncached} in uncached / {equiv} in equiv / {out} out tokens`, with the same two input figures as `go2 report` ([report.md](../analysis/docs/report.md)): `in uncached` is the input as logged (for Anthropic `input_tokens`, which leaves out cached tokens) and `in equiv` the uncached-equivalent input, the whole prompt (for Anthropic `input_tokens` plus the cache reads and writes, a null count as 0; for OpenRouter `prompt_tokens`, so both are equal) ([run-log.md](../dispatcher/docs/run-log.md#llm_response)); the plan, one step per line (a `DONE`, `ABORT` or `ASK` plan shows its message); `▶ skill(params)` while a step runs, then `✓` or `✗` with the step rendered as in the LLM context ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#user-message)) and its duration (a step that was not dispatched has no `▶` line and no duration); infrastructure retries, rejected plans, stop requests, StopMove and internal errors; and a bold summary as the last line (outcome, LLM calls, steps, tokens, duration). When the task ends without a plan line that showed its message (`STOPPED`, a budget, `LLM_INVALID`, an error), the operator message is printed once just before the summary, in the same color. A task that ends `ASKED` prints `Question: {question}` there, and its two last lines are yellow instead of red (green for `DONE`):
 
 ```
 Posture: standing
@@ -171,12 +171,12 @@ Each model call has its own progress message, a round: `🔵 Thinking...` while 
 | reply rejected by validation, or plan rejected by the bounds check | `❌ The model produced a malformed plan; asking again` |
 | plan rejected by the motion budget | `❌ The plan would exceed the motion budget; asking again` |
 | step running | `▶️ {skill(params)}` as the last line, replaced by the result |
-| step result | `✅ {skill(params)} -> ok` with the observations the LLM context shows, or `❌ {skill(params)} {reason}` ([Outcome text](#outcome-text)), then ` ({seconds:.1f}s)` |
+| step result | `✅ {skill(params)} -> ok` with the observations the LLM context shows, or `❌ {skill(params)} {reason}` ([Outcome text](#outcome-text)), then ` ({seconds:.1f}s)`, left out for a step not run because its precondition was not met |
 | stop request | `🛑 Stop requested ({source})` (`telegram` or `shutdown`) |
 | StopMove | `🛑 StopMove sent ({seconds:.1f}s)` or `❌ <b>StopMove failed</b> ({seconds:.1f}s)` |
 | state stream | one robot line, always last, in the newest message only ([below](#robot-line)) |
 
-A rejected-plan line ends in `asking again` when the model is called again and in `giving up` when the rejection ends the task (`LLM_INVALID`, or the failure budget). The line waits for that next event, which follows the rejection at once. Left out: token counts, `Thought for …` timing, infrastructure retries, validation errors, skill error messages, internal errors and the posture line. They are in the run log and the CLI trace. The texts are fixed (`PROGRESS_*` in `dispatcher/transports/texts.py`) and identical across conditions. They are not part of the prompt surface, so they do not change the registry hash. If a message grows past 4000 characters, its oldest lines are replaced by `({n} earlier lines omitted)`. Every line is whole markup (each tag opens and closes in the same line), so dropping lines never cuts a tag.
+A rejected-plan line ends in `asking again` when the model is called again and in `giving up` when the rejection ends the task (`LLM_INVALID`, or the failure budget). The line waits for that next event, which follows the rejection at once. Left out: token counts, `Thought for …` timing, infrastructure retries, validation errors, skill error messages, internal errors and the posture line. They are in the run log and the CLI trace. The texts are fixed (`PROGRESS_*` in `dispatcher/transports/texts.py`) and identical in every study run. They are not part of the prompt surface, so they do not change the registry hash. If a message grows past 4000 characters, its oldest lines are replaced by `({n} earlier lines omitted)`. Every line is whole markup (each tag opens and closes in the same line), so dropping lines never cuts a tag.
 
 The pump makes one Telegram call (an edit or a new message) at a time, at most one per second (`EDIT_INTERVAL_S` in `dispatcher/transports/telegram_progress.py`, tunable); events in between are merged into the next call. It edits a message only when its rendered text differs from the text of its last successful send or edit, and it sends the next round's message only after the older message shows its final text. When the task ends, the last state is sent, then the outcome text follows as a new message. A failed call prints `Warning: Telegram progress update failed: {ExceptionType}.` to stderr and is skipped; the next event tries again, and the task is not affected. The progress is `dispatcher/transports/telegram_progress.py`, the bot's run-log observer ([run-log.md](../dispatcher/docs/run-log.md#observers)). Its `emit` only changes the text and wakes a sender on the bot's event loop. It never waits for Telegram, so sending does not slow the loop or the stop path and is not part of any measured LLM or step latency.
 
@@ -228,6 +228,7 @@ A step's reason is a short category from `STEP_REASONS` in `dispatcher/transport
 |---|---|
 | `timeout` / `interrupted` / `malformed` | `timed out` / `was stopped` / `gave no valid answer` |
 | `rejected` / `motion_budget_exceeded` | `was in a malformed plan` / `would exceed the motion budget` |
+| `precondition_failed` | `was not possible in the robot's current posture` |
 | `invalid_params` | `got invalid parameters` |
 | `sdk_error` / `exception` / `backend_not_configured` | `failed: robot command error` / `failed: skill error` / `failed: backend not configured` |
 | `motion_rejected` / `robot_unavailable` / `state_unavailable` / `robot_service_lost` | `failed: the robot refused the move` / `failed: robot unavailable` / `failed: robot state unavailable` / `failed: robot control service lost` |
@@ -284,11 +285,11 @@ Stub faults (`stub.faults`, `--fault STEP:KIND`) are described in [service.md](.
 
 ## Switching skill sets
 
-The registry loads every subfolder of `skills.dir` (default `skills`) that contains a `SKILL.md`, and skips the others (`runtime/`, `docs/`, `tests/` in the built-in set). To try a different skill set (for example another granularity tier), make a new folder with its own skill folders (`SKILL.md` and `skill.toml` each) and point the config at it:
+The registry loads every subfolder of `skills.dir` (default `skills`) that contains a `SKILL.md`, and skips the others (`runtime/`, `docs/`, `tests/` in the built-in set). To try a different skill set, make a new folder with its own skill folders (`SKILL.md` and `skill.toml` each) and point the config at it:
 
 ```toml
 [skills]
-dir = "skill_sets/fine"
+dir = "skill_sets/other"
 ```
 
 The registry hash changes with the catalog, so runs with different skill sets can be told apart in `index.jsonl`. Check a skill set with `go2 --config ... catalog`. A bad skill set exits 2 with `Registry error: <message naming the file>`. The `SKILL.md` and `skill.toml` formats are in [contract.md](../contract/docs/contract.md#skill-files).

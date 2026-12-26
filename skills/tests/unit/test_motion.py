@@ -10,7 +10,8 @@ from contract import backend
 from contract.faults import STUB_ERR_INJECTED
 from services.robot import client as robot_client
 from services.robot.client import Refused, ServiceUnavailable
-from services.robot.protocol import MoveResult, MoveTarget
+from services.robot.protocol import MoveResult
+from services.sdk.target import MoveTarget
 from skills.runtime import motion
 
 

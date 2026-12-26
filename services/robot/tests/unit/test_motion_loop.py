@@ -12,10 +12,11 @@ import pytest
 from contract.schema import RobotState
 from services.robot import protocol
 from services.robot.backends import NoArmHook
-from services.robot.protocol import MoveTarget
 from services.robot.service import fields, motion
 from services.robot.state_store import StateStore
 from services.robot.tests.fake_sport import FakeClient
+from services.sdk import move
+from services.sdk.target import MoveTarget
 from tests.helpers.fake_clock import Clock
 
 
@@ -111,7 +112,7 @@ def test_yaw_target_finishes_on_time_when_yaw_goes_stale():
         if ticks[0] <= 3:
             live(seconds, abort)  # a new message each tick: age 0
         else:
-            clock.advance(motion.MAX_STATE_AGE_S + 0.1)  # no new message: the last one ages past the limit
+            clock.advance(move.MAX_STATE_AGE_S + 0.1)  # no new message: the last one ages past the limit
 
     target = MoveTarget(yaw_rad=1.0, lead_s=0.2)
     reply = run_job(client, lambda m: m.move(0, 0, 1.0, 5.0, target), wait, store)
@@ -132,7 +133,7 @@ def test_move_target_sets_exactly_one_condition_and_travels_as_such():
         MoveTarget(lead_s=0.2)
     with pytest.raises(ValueError):
         MoveTarget(yaw_rad=1.0, distance_m=1.0, lead_s=0.2)
-    assert MoveTarget(distance_m=0.5, lead_s=1.1).wire() == {"distance_m": 0.5, "lead_s": 1.1}
+    assert protocol.target_fields(MoveTarget(distance_m=0.5, lead_s=1.1)) == {"distance_m": 0.5, "lead_s": 1.1}
     assert fields.move_target({"target": {"distance_m": 0.5, "lead_s": 1.1}}) == MoveTarget(distance_m=0.5, lead_s=1.1)
     for bad in ({"lead_s": 0.2}, {"yaw_rad": 1.0, "distance_m": 1.0, "lead_s": 0.2}, {"distance_m": 0, "lead_s": 0.2}):
         with pytest.raises(ValueError):

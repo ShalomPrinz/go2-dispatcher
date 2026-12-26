@@ -12,9 +12,8 @@ from pathlib import Path
 import pytest
 
 from contract.schema import ErrorCode as ContractErrorCode
-from skills.openclaw.generate import LAUNCHER, SDK_DIR, SKILLS_DIR, GenerateError, generate
+from skills.openclaw.generate import LAUNCHER, RESULT_POSE, SDK_DIR, SKILLS_DIR, GenerateError, generate
 from skills.openclaw.runtime import ErrorCode, values
-from skills.openclaw.texts import RESULT_POSE
 
 SKILL_NAMES = sorted(p.parent.name for p in SKILLS_DIR.glob("*/SKILL.md"))
 CATALOG_IMPORTS = {"unitree_sdk2py", "cyclonedds", "torch", "ultralytics", "cv2", "numpy"}  # the SDK and detector stack
@@ -44,7 +43,8 @@ def test_each_skill_has_a_clean_skill_md_and_its_skill_py_unchanged(catalog: Pat
         assert (catalog / name / "skill.py").read_bytes() == (SKILLS_DIR / name / "skill.py").read_bytes()
     walk = (catalog / "walk" / "SKILL.md").read_text()
     assert "- distance_m: number, 0.1 to 3.0 metres." in walk and "default" not in walk.split("---")[1]
-    assert "closed_loop is false and walked_m is null" in walk and "measured position" not in walk
+    source = (SKILLS_DIR / "walk" / "SKILL.md").read_text().split("---\n", 2)[2]
+    assert source.strip() in walk  # the same texts as this system's model reads
 
 
 def test_the_sdk_package_is_copied_unchanged_and_nothing_else_of_services(catalog: Path) -> None:

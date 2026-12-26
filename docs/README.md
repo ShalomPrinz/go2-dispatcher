@@ -54,11 +54,11 @@ The `services.backend` package: what both services share about the backend they 
 
 ### Shared SDK package (`services/sdk/docs/`)
 
-The `services.sdk` package: the SDK and detector calls this system and the OpenClaw catalog both make.
+The `services.sdk` package: the SDK and detector calls this system and the OpenClaw catalog both make, and their shared rule for when a walk or turn is over.
 
 | Document | Owns |
 |---|---|
-| [sdk.md](../services/sdk/docs/sdk.md) | The package's modules, what each system adds around them, and why one package serves both. |
+| [sdk.md](../services/sdk/docs/sdk.md) | The package's modules, how a caller asks when a move is over, what each system adds around them, and why one package serves both. |
 
 ### Robot (`services/robot/docs/`)
 

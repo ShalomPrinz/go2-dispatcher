@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from ..llm.client import InfraRetry, LLMResult
     from ..models import (
         Posture,
-        PreconditionFailure,
         RequestReason,
         ReturnReason,
         RobotState,
@@ -108,11 +107,6 @@ class StepRecord:
 
 
 @dataclass(frozen=True)
-class PreconditionFailed:
-    failure: PreconditionFailure
-
-
-@dataclass(frozen=True)
 class StopRequested:
     source: str
     during: str
@@ -168,7 +162,6 @@ TaskEvent: TypeAlias = (
     | PlanInvalid
     | StepStart
     | StepRecord
-    | PreconditionFailed
     | StopRequested
     | StopMove
     | ExceptionRaised

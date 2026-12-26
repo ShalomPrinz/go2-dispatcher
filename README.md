@@ -34,7 +34,7 @@ flowchart LR
 - **Up-front planning** with a configurable horizon: one-step, batch or full-plan behaviour on one code path.
 - **Safety first:** stop word, step timeouts, task time limit, motion budget, single-instance lock. A stub backend is the default.
 - **Pluggable skills** defined by `SKILL.md` and `skill.toml` files (`walk`, `turn`, `sit`, `stretch`, `detect_object`); whole skill sets swap via config.
-- **Reproducible runs:** fixed prompts and a registry hash keep runs comparable across a study.
+- **Reproducible runs:** fixed prompts and a registry hash keep study runs comparable.
 
 ## Quick start
 
@@ -60,4 +60,4 @@ On the robot's lab machine: `uv sync --extra robot --extra vision` ([setup](docs
 
 ## About
 
-A capstone research project at Bar-Ilan University studying how skill-library granularity affects LLM dispatcher load and operator trust on a real quadruped.
+A capstone research project at Bar-Ilan University comparing this purpose-built LLM dispatcher with a plain OpenClaw agent that has the same skills, on a real quadruped: tokens, latency and operator trust.

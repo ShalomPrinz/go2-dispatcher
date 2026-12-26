@@ -73,7 +73,7 @@ forbidden_modules = [
   "unitree_sdk2py", "cyclonedds", "torch", "ultralytics", "cv2",
   "services.robot.service", "services.robot.backends", "services.robot.lease", "services.robot.stop_move", "services.robot.read_state",
   "services.vision.service", "services.vision.detectors",
-  "services.sdk.channel", "services.sdk.clients", "services.sdk.state", "services.sdk.camera", "services.sdk.yolo", "services.sdk.boxes",
+  "services.sdk.channel", "services.sdk.clients", "services.sdk.state", "services.sdk.move", "services.sdk.camera", "services.sdk.yolo", "services.sdk.boxes",
   "services.robot.stub", "services.backend",   # the stub world stays off a skill process's import graph
 ]
 ignore_imports = [
@@ -157,7 +157,7 @@ source_modules = ["dispatcher"]
 forbidden_modules = [
   "services.robot.service", "services.robot.backends", "services.robot.lease", "services.robot.stop_move", "services.robot.read_state",
   "services.vision.service", "services.vision.detectors",
-  "services.sdk.channel", "services.sdk.clients", "services.sdk.state", "services.sdk.camera", "services.sdk.yolo", "services.sdk.boxes",
+  "services.sdk.channel", "services.sdk.clients", "services.sdk.state", "services.sdk.move", "services.sdk.camera", "services.sdk.yolo", "services.sdk.boxes",
 ]
 
 [[tool.importlinter.contracts]]

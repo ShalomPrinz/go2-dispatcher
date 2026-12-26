@@ -341,6 +341,35 @@ def test_motion_budget_rejection(tmp_path, registry):
     assert o.failures == 1
 
 
+def test_unmet_precondition_fails_the_step_without_running_it_and_replans(tmp_path, registry):
+    r = Rig(tmp_path, registry, [plan(detect(), walk(), turn()), done()], [exec_result()], posture="sitting")
+    o = r.run()
+    assert o.outcome == "DONE"
+    assert [c["skill"] for c in r.executor.runs] == ["detect_object"] and r.executor.stop_moves == []
+    assert (o.failures, reasons(o)) == (1, ["initial", "failure"])
+    rec = records(o, "step_result")[1]
+    assert (rec["outcome"], rec["error_code"]) == ("precondition_failed", "precondition_failed")
+    assert (rec["ref"]["plan_step"], rec["dispatch"], rec["posture"]) == (2, None, "sitting")
+    assert rec["budget_used"]["distance_m"] == 0 and records(o, "task_end")[0]["rejections"] == 1
+    user = r.user(1)
+    for line in (
+        "- rejected before running: walk(direction=forward, distance_m=0.5) -> precondition_failed: "
+        "this step needs the robot to be standing, but its posture is sitting",
+        "2. walk(direction=forward, distance_m=0.5) [abandoned]",
+        "3. turn(direction=left, angle_deg=90) [abandoned]",
+    ):
+        assert line in user
+    assert "1. detect_object(target=chair) [abandoned]" not in user
+    assert "failed at step 2 (walk): precondition_failed. This is failure 1 of 3." in user
+
+
+def test_unmet_preconditions_exhaust_the_failure_budget(tmp_path, registry):
+    r = Rig(tmp_path, registry, [plan(walk())] * 2, posture="sitting", loop={"max_failures": 2})
+    o = r.run()
+    assert o.outcome == "FAILURE_BUDGET_EXHAUSTED" and len(r.planner.calls) == 2 and r.executor.runs == []
+    assert o.message.endswith("walk: this step needs the robot to be standing, but its posture is sitting")
+
+
 def test_budget_charged_on_error(tmp_path, registry):
     r = Rig(tmp_path, registry, [plan(walk(1.5)), done()], [exec_result("error")])
     o = r.run()

@@ -123,7 +123,7 @@ If the dispatcher host loses power or the network drops, none of this helps, and
 The catalog OpenClaw 2 runs in the study has none of this system's dispatcher-side limits or stop path; its direct runtime adds two guards of its own, which protect people near the robot and never correct a value for the model ([openclaw.md](../skills/openclaw/docs/openclaw.md#the-direct-runtime)):
 
 - **Obstacle avoidance confirmed on before each `walk` and `turn`**, as the robot service does at its start ([robot.md](../services/robot/docs/robot.md#obstacle-avoidance)); otherwise `motion_rejected` and no move. Each move hands the remote's commands back afterwards.
-- **A hard limit on one move, the `skill.toml` maximum:** a `walk` or `turn` above it fails with `motion_rejected` before anything is sent to the robot.
+- **A hard limit on one move, the `skill.toml` maximum:** a `walk` or `turn` above it, or not above 0, fails with `motion_rejected` before anything is sent to the robot.
 
 The supervised-operation rules above apply unchanged. OpenClaw has no stop word wired to [the stop path](#the-stop-path), so the e-stop in hand is the only stop. The catalog is tested only against a fake SDK; running it on the robot is a supervised check ([roadmap.md](roadmap.md#pending-human-work)).
 

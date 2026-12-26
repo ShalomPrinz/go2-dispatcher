@@ -66,6 +66,7 @@ SAFETY_FILES = (
     "services/backend/",
     "services/sdk/channel.py",
     "services/sdk/clients.py",
+    "services/sdk/move.py",
     "contract/process.py",
 )
 SAFETY_WORDS = re.compile(
