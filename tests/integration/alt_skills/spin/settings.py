@@ -12,4 +12,4 @@ POLICY = replace(turn.POLICY, name="spin")
 
 
 def main() -> None:
-    runner.run_skill(POLICY, body, capped_move=turn.MOVE)
+    runner.run_skill(POLICY, body)

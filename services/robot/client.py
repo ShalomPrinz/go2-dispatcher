@@ -27,14 +27,15 @@ from services.robot.protocol import (
     SPORT_CLIENT_TIMEOUT_S,
     LinkEvent,
     MoveResult,
-    MoveTarget,
     StateReply,
     StateUnavailable,
     StopFailure,
     StopSent,
     message,
+    target_fields,
 )
 from services.sdk.constants import STATE_WAIT_S
+from services.sdk.target import MoveTarget
 
 if TYPE_CHECKING:
     from contract.wire import Conn
@@ -229,7 +230,7 @@ class RobotClient:
         """Move at body-frame (vx, vy, vyaw) for ``duration_s``, then StopMove, in the service's motion loop; with
         ``target``, StopMove once it is reached, ``duration_s`` being the cap. Raises Refused (no lease, aborted,
         SDK exception) or ServiceUnavailable."""
-        fields = {"target": target.wire()} if target is not None else {}
+        fields = {"target": target_fields(target)} if target is not None else {}
         request = message("move", token=token, vx=vx, vy=vy, vyaw=vyaw, duration_s=duration_s, **fields)
         reply = self._request(request, "move", duration_s + SPORT_CLIENT_TIMEOUT_S + REPLY_WAIT_S)
         duration, move_ret, stop_ret = reply.get("duration_s"), reply.get("move_ret"), reply.get("stop_ret")

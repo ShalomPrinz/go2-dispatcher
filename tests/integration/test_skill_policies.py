@@ -16,7 +16,6 @@ from skills.runtime import motion
 from skills.sit import skill as sit_skill
 from skills.stand import skill as stand_skill
 from skills.stretch import skill as stretch_skill
-from skills.turn import settings as turn_settings
 from skills.turn import skill as turn_skill
 from skills.walk import skill as walk_skill
 
@@ -34,9 +33,7 @@ def max_params(name: str) -> dict:
 # Commanded motion time plus settle wait, from the skills' own constants.
 MOTION_S = {
     "walk": lambda p: p["distance_m"] / walk_skill.VELOCITY_MPS,
-    "turn": lambda p: (
-        math.radians(p["angle_deg"]) / turn_skill.YAW_RATE_RPS * turn_settings.CAP_FACTOR + turn_settings.CAP_S
-    ),
+    "turn": lambda p: math.radians(p["angle_deg"]) / turn_skill.YAW_RATE_RPS * turn_skill.CAP_FACTOR + turn_skill.CAP_S,
     "sit": lambda p: sit_skill.SETTLE_S,
     "stand": lambda p: stand_skill.SETTLE_S,
     "stretch": lambda p: stretch_skill.SETTLE_S,

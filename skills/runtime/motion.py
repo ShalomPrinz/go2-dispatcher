@@ -1,13 +1,12 @@
 """Shared helpers for the skills that move the robot (services/robot/docs/service.md): they ask the robot service for a
 motion primitive with the step's lease token and turn its reply into a SkillOutcome. Skill processes never
-touch DDS. Standard library, contract, robot's client surface and skills only."""
+touch DDS. Standard library, contract, robot's client surface, services.sdk.target and skills only."""
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import NamedTuple
 
 from contract import backend
@@ -17,7 +16,7 @@ from contract.schema import ErrorCode, describe_exception
 from services.robot import client as robot_client
 from services.robot import protocol
 from services.robot.client import Refused, ServiceUnavailable
-from services.robot.protocol import MoveTarget
+from services.sdk.target import CappedMove, MoveTarget
 from skills.runtime import faults
 
 PROCESS_OVERHEAD_S = 5.0  # process start + robot service connect + two state samples (tunable)
@@ -38,32 +37,8 @@ def motion_timeout(motion_s: float) -> float:
     return MOTION_BASE_S + MOTION_FACTOR * motion_s
 
 
-@dataclass(frozen=True)
-class CappedMove:
-    """A ``move`` toward a target, capped at nominal seconds x ``cap_factor`` + ``cap_s``; ``lead_s`` is the
-    target's open-loop start-ramp time (skills/docs/skills.md)."""
-
-    cap_factor: float
-    cap_s: float
-    lead_s: float
-
-    def cap(self, nominal_s: float) -> float:
-        return nominal_s * self.cap_factor + self.cap_s
-
-    def timeout(self, nominal_s: float) -> float:
-        return motion_timeout(self.cap(nominal_s))
-
-
-_capped_move: CappedMove | None = None  # the running skill's cap, set by run_skill
-
-
-def use_capped_move(capped: CappedMove) -> None:
-    """run_skill's hook: the cap and lead time ``move_toward`` applies in this process."""
-    global _capped_move
-    _capped_move = capped
-
-
 def move_toward(
+    capped: CappedMove,
     velocity: Velocity,
     nominal_s: float,
     observations: dict,
@@ -71,12 +46,10 @@ def move_toward(
     yaw_rad: float | None = None,
     distance_m: float | None = None,
 ) -> SkillOutcome:
-    """``move`` to the target given by ``yaw_rad`` or ``distance_m``, capped by the skill's CappedMove;
-    ``observations`` go before move's own."""
-    if _capped_move is None:
-        raise RuntimeError("move_toward needs the skill's CappedMove from run_skill")
-    target = MoveTarget(lead_s=_capped_move.lead_s, yaw_rad=yaw_rad, distance_m=distance_m)
-    outcome = move(velocity, _capped_move.cap(nominal_s), target)
+    """``move`` to the target given by ``yaw_rad`` or ``distance_m``, with the skill's cap and lead time in
+    ``capped``; ``observations`` go before move's own."""
+    target = MoveTarget(lead_s=capped.lead_s, yaw_rad=yaw_rad, distance_m=distance_m)
+    outcome = move(velocity, capped.cap(nominal_s), target)
     return replace(outcome, observations={**observations, **outcome.observations})
 
 
@@ -94,11 +67,7 @@ def _refused(e: Refused | ServiceUnavailable, obs: dict, timing: dict) -> SkillO
 def _measured(target: MoveTarget | None, result: protocol.MoveResult) -> dict:
     if target is None:
         return {}
-    if target.yaw_rad is not None:
-        yaw = result.yaw_rad
-        return {"closed_loop": yaw is not None, "turned_deg": None if yaw is None else round(math.degrees(abs(yaw)), 1)}
-    d = result.distance_m
-    return {"closed_loop": d is not None, "walked_m": None if d is None else round(d, 2)}
+    return target.observations(result.yaw_rad if target.yaw_rad is not None else result.distance_m)
 
 
 def _move_failed(result: protocol.MoveResult, measured: dict, timing: dict) -> SkillOutcome:

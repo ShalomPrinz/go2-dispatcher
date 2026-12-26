@@ -12,7 +12,6 @@ import pytest
 
 from contract.constants import YAW_SIGN
 from skills.openclaw.generate import LAUNCHER, SDK_DIR, generate
-from skills.openclaw.texts import OPEN_LOOP_SECTIONS
 from skills.turn.skill import YAW_RATE_RPS
 from skills.walk.skill import VELOCITY_MPS
 
@@ -38,10 +37,10 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     return catalog.parent, sitedir
 
 
-def _run(site: tuple[Path, Path], log: Path, skill: str, params: dict, avoidance: str = "on") -> tuple[dict, list]:
-    """The skill's response and the SDK calls it made."""
+def _run(site: tuple[Path, Path], log: Path, skill: str, params: dict, **fake: str) -> tuple[dict, list]:
+    """The skill's response and the SDK calls it made; ``fake`` sets the fake SDK's environment variables."""
     root, sitedir = site
-    env = {**os.environ, "PYTHONPATH": str(sitedir), "FAKE_SDK_LOG": str(log), "FAKE_SDK_AVOIDANCE": avoidance}
+    env = {**os.environ, "PYTHONPATH": str(sitedir), "FAKE_SDK_LOG": str(log), **fake}
     proc = subprocess.run(
         [str(root / LAUNCHER), skill, json.dumps(params)],
         cwd=sitedir,  # no cd into the catalog: the launcher puts it first on sys.path
@@ -59,24 +58,44 @@ def _run(site: tuple[Path, Path], log: Path, skill: str, params: dict, avoidance
 
 
 @pytest.mark.integration
-def test_walk_and_turn_move_open_loop_with_avoidance_on_then_stop(site: tuple[Path, Path], tmp_path: Path) -> None:
-    response, calls = _run(site, tmp_path / "log", "walk", {"direction": "forward", "distance_m": 0.3})
+def test_walk_and_turn_stop_on_the_measured_target_with_avoidance_on(site: tuple[Path, Path], tmp_path: Path) -> None:
+    """0.06 m per period: the fifth passes 0.3 m less the stop margin; 0.2 rad per period: the eighth passes 90."""
+    response, calls = _run(site, tmp_path / "log", "walk", {"direction": "left", "distance_m": 0.3})
     assert response["status"] == "ok" and response["error"] is None
     assert response["observations"] == {
-        "direction": "forward",
+        "direction": "left",
         "distance_m": 0.3,
-        "closed_loop": False,
-        "walked_m": None,
+        "closed_loop": True,
+        "walked_m": 0.3,
         "duration_s": 0.5,
         "sdk_ret": 0,
     }
-    assert calls == AVOID_ON + [["Move", VELOCITY_MPS, 0.0, 0.0]] * 5 + AVOID_OFF
+    assert calls == AVOID_ON + [["Move", 0.0, VELOCITY_MPS, 0.0]] * 5 + AVOID_OFF
     assert response["state_before"]["posture"] == "standing" and response["state_after"]["backend"] == "real"
 
-    response, calls = _run(site, tmp_path / "log", "turn", {"direction": "left", "angle_deg": 9})
+    response, calls = _run(site, tmp_path / "log", "turn", {"direction": "right", "angle_deg": 90})
     assert response["status"] == "ok"
-    assert response["observations"]["closed_loop"] is False and response["observations"]["turned_deg"] is None
-    assert calls == AVOID_ON + [["Move", 0.0, 0.0, YAW_SIGN["left"] * YAW_RATE_RPS]] + AVOID_OFF
+    assert response["observations"]["closed_loop"] is True and response["observations"]["turned_deg"] == 91.7
+    assert calls == AVOID_ON + [["Move", 0.0, 0.0, YAW_SIGN["right"] * YAW_RATE_RPS]] * 8 + AVOID_OFF
+
+
+@pytest.mark.integration
+def test_walk_without_a_position_runs_its_time_plus_the_lead(site: tuple[Path, Path], tmp_path: Path) -> None:
+    """0.3 m / 0.6 m/s + 1.1 s = 1.6 s, under the cap."""
+    params = {"direction": "forward", "distance_m": 0.3}
+    response, calls = _run(site, tmp_path / "log", "walk", params, FAKE_SDK_POSE="missing")
+    obs = response["observations"]
+    assert response["status"] == "ok"
+    assert (obs["closed_loop"], obs["walked_m"], obs["duration_s"]) == (False, None, 1.6)
+    assert calls == AVOID_ON + [["Move", VELOCITY_MPS, 0.0, 0.0]] * 16 + AVOID_OFF
+
+
+@pytest.mark.integration
+def test_sigterm_mid_walk_still_stops_and_hands_the_remote_back(site: tuple[Path, Path], tmp_path: Path) -> None:
+    params = {"direction": "forward", "distance_m": 3.0}
+    response, calls = _run(site, tmp_path / "log", "walk", params, FAKE_SDK_SIGTERM_AFTER="4")
+    assert response["error"]["code"] == "exception"
+    assert calls == AVOID_ON + [["Move", VELOCITY_MPS, 0.0, 0.0]] * 4 + AVOID_OFF
 
 
 @pytest.mark.integration
@@ -144,17 +163,14 @@ def test_every_project_module_comes_from_the_catalog(site: tuple[Path, Path], tm
 
 @pytest.mark.integration
 def test_guards_and_a_missing_param_fail_without_moving(site: tuple[Path, Path], tmp_path: Path) -> None:
-    response, calls = _run(site, tmp_path / "log", "walk", {"direction": "forward", "distance_m": 3.5})
-    assert response["error"]["code"] == "motion_rejected" and calls == []
+    for distance_m in (3.5, -1.0):
+        response, calls = _run(site, tmp_path / "log", "walk", {"direction": "forward", "distance_m": distance_m})
+        assert response["error"]["code"] == "motion_rejected" and calls == []
 
-    response, calls = _run(site, tmp_path / "log", "turn", {"direction": "left", "angle_deg": 90}, avoidance="stuck")
+    params = {"direction": "left", "angle_deg": 90}
+    response, calls = _run(site, tmp_path / "log", "turn", params, FAKE_SDK_AVOIDANCE="stuck")
     assert response["error"]["code"] == "motion_rejected"
     assert calls == [["SwitchGet"], ["SwitchSet", True], ["SwitchGet"], ["UseRemoteCommandFromApi", False]]
 
     response, calls = _run(site, tmp_path / "log", "turn", {"direction": "left"})
     assert response["error"]["code"] == "exception" and calls == []
-
-
-def test_open_loop_texts_name_the_skills_speeds() -> None:
-    assert f"{VELOCITY_MPS} m/s" in OPEN_LOOP_SECTIONS["walk"]["Effect"]
-    assert f"{YAW_RATE_RPS} rad/s" in OPEN_LOOP_SECTIONS["turn"]["Effect"]

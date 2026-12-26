@@ -20,11 +20,13 @@ SCHEMA_VERSION = 2
 
 
 def beyond_limit(name: str, params: dict) -> SkillOutcome | None:
-    """The move limit, the one param check: a move param above its SKILL.md maximum fails without moving."""
+    """The move limit, the one param check: a move param above its SKILL.md maximum, or not above 0, fails without
+    moving."""
     for param, limit in MOVE_LIMITS.get(name, {}).items():
         value = float(params[param])
-        if not value <= limit:  # NaN fails too
-            message = f"{param} {value:g} is above the maximum {limit:g}; the robot did not move"
+        if not 0 < value <= limit:  # NaN fails too
+            problem = f"above the maximum {limit:g}" if value > limit else "not above 0"
+            message = f"{param} {value:g} is {problem}; the robot did not move"
             return SkillOutcome.error(ErrorCode.MOTION_REJECTED, message, observations={}, timing={})
     return None
 

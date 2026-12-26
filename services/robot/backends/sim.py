@@ -25,9 +25,9 @@ from services.backend.stub_state import (
     write_command,
     write_state,
 )
-from services.robot import ramp
 from services.robot.backends import ArmHook, SportClient, Wait
 from services.robot.state_store import StateStore
+from services.sdk.constants import LINEAR_RAMP_S, YAW_RAMP_S
 
 STUB_ERR_NOT_STANDING = 1
 SIM_PERIOD_S = 0.02  # the sim publishes the stub state at 50 Hz, the rate assumed for the robot (tunable)
@@ -54,8 +54,8 @@ OBSTACLE_RADIUS_M = 0.15  # (tunable)
 OBSTACLE_MAX_M = 5.0  # nothing hit within this range -> None (tunable)
 OBSTACLE_DIRECTIONS = {"front": 0.0, "left": math.pi / 2, "right": -math.pi / 2}  # body frame
 # Start ramp as dead time per axis (services/robot/docs/service.md): the robot's calibrated ramp, which LEAD_S covers.
-LINEAR_DEAD_S = ramp.LINEAR_S
-YAW_DEAD_S = ramp.YAW_S
+LINEAR_DEAD_S = LINEAR_RAMP_S
+YAW_DEAD_S = YAW_RAMP_S
 
 
 # --- odometry ---------------------------------------------------------------------
