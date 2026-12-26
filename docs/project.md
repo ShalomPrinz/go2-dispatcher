@@ -33,7 +33,7 @@ The study compares two systems that control the same Go2:
 - **this system**, purpose-built for the task;
 - **a plain OpenClaw agent** that gets the skills as a catalog.
 
-**What is compared** (user decision). The skills are the same on both sides. Everything this system adds around them is part of what is compared: planning, the fixed-slot context, verification, the warm vision service and the stop path. Such a feature stays on this side only, even where OpenClaw could be given it.
+**What is compared** (user decision). The skills are the same on both sides. Everything this system adds around them is part of what is compared: planning, the fixed-slot context, verification, the warm vision service, the stop path and the Telegram progress message. Such a feature stays on this side only, even where OpenClaw could be given it.
 
 Measures:
 
@@ -54,7 +54,7 @@ OpenClaw (the runtime the predecessor used) is the other side of the comparison:
 - The baseline is **OpenClaw 2**, set up and run by the student with this project's skills. The predecessor's original OpenClaw install is not used: OpenClaw has moved to version 2, and a baseline on the old version would not use the same skills. Setting it up comes after this system runs smoothly on the robot.
 - Assumption: every experimental task can run on both systems.
 - **Latency numbers.** Only "first call" and "later calls" exist on both systems: OpenClaw has no plans, so the finer call types apply to this system only. One call here can plan several steps, while an agent runtime may call the model per step, so per-call latency alone misleads. The headline numbers are therefore per task: time to first motion and total model wait. Whether OpenClaw 2's logs give per-call latency and tokens is not yet verified; if they do not, a logging proxy in front of the model API captures both.
-- **Progress messages match** (under review, [roadmap](roadmap.md#open-questions)). The OpenClaw side shows Telegram progress at the same level of detail as this system ([running.md](running.md#progress-message)): plan, current step, outcome. Progress changes how long a wait feels, so a difference would skew the trust and interaction measures. If OpenClaw 2 cannot match it, the difference is reported as part of the comparison.
+- **Progress messages are not matched** (user decision). OpenClaw keeps its own default Telegram progress; this system's message (plan, current step, outcome; [running.md](running.md#progress-message)) is one of its features. Progress changes how long a wait feels, so the write-up reports the difference and that it can affect the trust and interaction measures. Rejected: matching this system's messages, which needs an OpenClaw plugin, so the baseline would no longer be a plain OpenClaw agent, and still could not list a plan that OpenClaw does not have.
 - **Caveat for any write-up:** requiring an explicit plan changes model behaviour, and the two systems also differ in context design, prompt, compaction and loop. Differences are therefore attributed to the **system as a whole**, never to planning or to any single component.
 
 ### What the predecessor's logs show
@@ -90,7 +90,7 @@ What the logs imply for the baseline. Details of the harness are decided when it
 - **One clock on both systems.** The logs lack tool start events, physical motion, robot state, task outcome and retries. Skills write these themselves, so both systems are measured the same way, and a logging proxy covers retries.
 - **Horizon as a measure.** Log the steps committed per model call and the chain length on OpenClaw 2 with this project's skills, because nothing in OpenClaw sets a horizon and the old logs' counts do not carry over. This remains descriptive ([not a research question](#not-a-research-question)).
 - **Error and resubmission rules, set before running.** Decide how provider errors count and whether a resubmitted task is one task or two, since merging runs inflates task time.
-- **Progress.** The predecessor's OpenClaw had no plan or step structure and a median of one logged outbound message per task, so matching this system takes explicit work.
+- **Progress.** The predecessor's OpenClaw had no plan or step structure and a median of one logged outbound message per task. Record what OpenClaw 2 shows by default during a task, for the write-up; its progress is [not matched](#openclaw-as-a-system-level-baseline) to this system's.
 - **Wrong-context actions.** Count actions caused by earlier session content.
 - **Cache.** 22 of 39 first turns with the same prompt hash and a gap under 5 minutes still went cold, unexplained, with a penalty of about 1.3 s. Record cache hits per call on both systems.
 - **Re-measure compaction.** These figures come from an older version, so OpenClaw 2 may behave differently.

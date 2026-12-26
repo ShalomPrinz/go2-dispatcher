@@ -45,7 +45,6 @@ Not scheduled.
 | Participant protocol: number of participants, session procedure, consent and ethics approval, participant safety around the robot beyond the [supervised-operation rules](safety.md#supervised-operation-rules). | Not designed | Experiment design with the advisor |
 | Task set: which tasks participants give, and whether each can run on both systems (the OpenClaw-baseline assumption, [project.md](project.md#openclaw-as-a-system-level-baseline)). Wait steps ([candidate tasks](project.md#preparing-the-openclaw-2-comparison)) use `wait` on both systems; `wake_on` (wait until an object shows up) exists on this system only ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#design-decisions)). | Not designed | Experiment design with the advisor |
 | How subjective trust and interaction quality are measured (questionnaire or other instrument). This system's tokens, latency and replanning are computed from its run log ([run-log.md](../dispatcher/docs/run-log.md#computing-the-study-metrics)). | Not designed | Experiment design with the advisor |
-| Should OpenClaw's Telegram progress still be made to match this system's? Features of this system stay on its side ([project.md](project.md#main-study)), which speaks against it; the reason to match was that progress changes how long a wait feels, so a difference skews the trust measures ([project.md](project.md#openclaw-as-a-system-level-baseline)). | Written plan: match it, or report the difference | The student, with the advisor |
 | Final wording of the system text, notices and operator messages. It must be identical in every study run, because directive text steers behaviour. | Current texts in `prompts.py` (system text, notices) and `operator_messages.py` (operator messages) ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)) | Freeze before experiments |
 | Is the horizon-rejection rate acceptable, or should long plans be handled differently? | Rejected, never truncated; rate logged ([llm.md](../dispatcher/docs/llm.md)) | Inspect the rate of `plan_invalid` with `rejection_kind == "horizon"` from runs |
 | Jev (a "TypeSafe AI" decision model) as an alternative LLM layer? The planner only needs decision making plus quantified parameters (for example "walk 3"). | Under consideration, not decided | Advisor and student |
@@ -70,7 +69,7 @@ The gate for experiments with participants, collected from the sections above. E
 1. Resolve the [pending human work](#pending-human-work) below (live API check, robot checklist, Python pin, Telegram test, odometry source and accuracy).
 2. Implement the [v2 plan](#v2-plan).
 3. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
-4. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, OpenClaw's progress messages.
+4. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement.
 5. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed for the whole study ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
 
 ## Pending human work
