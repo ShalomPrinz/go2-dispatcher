@@ -14,6 +14,7 @@ import pytest
 from contract.schema import ErrorCode as ContractErrorCode
 from skills.openclaw.generate import LAUNCHER, SDK_DIR, SKILLS_DIR, GenerateError, generate
 from skills.openclaw.runtime import ErrorCode, values
+from skills.openclaw.texts import RESULT_POSE
 
 SKILL_NAMES = sorted(p.parent.name for p in SKILLS_DIR.glob("*/SKILL.md"))
 CATALOG_IMPORTS = {"unitree_sdk2py", "cyclonedds", "torch", "ultralytics", "cv2", "numpy"}  # the SDK and detector stack
@@ -39,6 +40,7 @@ def test_each_skill_has_a_clean_skill_md_and_its_skill_py_unchanged(catalog: Pat
         _, frontmatter, body = text.split("---\n", 2)
         assert [line.split(":", 1)[0] for line in frontmatter.splitlines()] == ["name", "description"]
         assert "## Parameters\n" in body and f"\n`{LAUNCHER} {name} '" in body
+        assert body.endswith(f"with the result.\n{RESULT_POSE}\n")
         assert (catalog / name / "skill.py").read_bytes() == (SKILLS_DIR / name / "skill.py").read_bytes()
     walk = (catalog / "walk" / "SKILL.md").read_text()
     assert "- distance_m: number, 0.1 to 3.0 metres." in walk and "default" not in walk.split("---")[1]

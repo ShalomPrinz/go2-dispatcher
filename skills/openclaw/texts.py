@@ -1,8 +1,14 @@
-"""Open-loop texts: the Effect and Limits sections of `walk` and `turn` in the catalog, which describe the direct
-runtime's timed motion instead of this system's closed-loop stop (skills/openclaw/docs/openclaw.md). Fixed texts
-the model reads."""
+"""Fixed texts the model reads in the catalog (skills/openclaw/docs/openclaw.md): what the result's pose fields mean,
+in every `SKILL.md`, and the open-loop texts, the Effect and Limits sections of `walk` and `turn`, which describe the
+direct runtime's timed motion instead of this system's closed-loop stop."""
 
 from __future__ import annotations
+
+# The raw position and heading in the printed result, under How to run
+RESULT_POSE = (
+    "The result's `state_after` has `position` (x, y, z in metres) and `imu_rpy` "
+    "(the third value is the heading in radians, left is positive)."
+)
 
 OPEN_LOOP_SECTIONS = {
     "walk": {

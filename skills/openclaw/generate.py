@@ -12,7 +12,7 @@ from pathlib import Path
 from contract.constants import YAW_SIGN
 from contract.manifest import SKILL_FILE, ParamSpec, SkillManifest, parse_skill
 from contract.vision import COCO_CLASSES
-from skills.openclaw.texts import OPEN_LOOP_SECTIONS
+from skills.openclaw.texts import OPEN_LOOP_SECTIONS, RESULT_POSE
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -133,14 +133,14 @@ def _write_launcher(out: Path, python: str, names: list[str]) -> None:
 
 def skill_md(skill: SkillManifest) -> str:
     """The clean SKILL.md: name and description, the body sections (open-loop Effect and Limits where kept here),
-    then the parameters and one How to run line."""
+    then the parameters and How to run: the command line and what the result's pose fields mean."""
     sections = {s.heading: s.text for s in skill.sections}
     sections.update(OPEN_LOOP_SECTIONS.get(skill.name, {}))
     sections["Parameters"] = _params_text(skill.params)
     with_params = " with every parameter in the JSON object;" if skill.params else ";"
     sections["How to run"] = (
         f"`{LAUNCHER} {skill.name} '{_params_template(skill.params)}'`{with_params} "
-        "it prints one JSON line with the result."
+        f"it prints one JSON line with the result.\n{RESULT_POSE}"
     )
     body = "\n\n".join(f"## {heading}\n{text}" for heading, text in sections.items())
     return f"---\nname: {skill.name}\ndescription: {json.dumps(skill.description)}\n---\n\n{body}\n"
