@@ -1,7 +1,7 @@
 """The operator's text for each task outcome (dispatcher/docs/loop-and-context.md).
 
 The model reads these too, in the next task's Previous task section, so they are fixed texts like prompts.py.
-Wording is draft (docs/roadmap.md) and must stay identical across experimental conditions.
+Wording is draft (docs/roadmap.md) and must stay identical in every study run.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .context import fault_note
-from .models import PreconditionFailure, StepResult, TaskOutcomeCode
+from .models import StepResult, TaskOutcomeCode
 
 __all__ = [
     "OPERATOR_MESSAGES",
@@ -37,7 +37,6 @@ OPERATOR_MESSAGES: dict[str, str] = {
     "LLM_INVALID": "Stopped: the model returned an invalid plan twice.",
     "LLM_ERROR": "Stopped: the model could not be reached ({detail}).",
     "STATE_UNAVAILABLE": "Stopped: the robot state could not be read ({detail}).",
-    "PRECONDITION_FAILED": "Stopped: {skill} needs the robot to be {required}, but its posture is {posture}.",
     "ROBOT_SERVICE_LOST": "Stopped: the robot control service was lost ({detail}).",
     "STOP_FAILED": "Stopped: the robot may still be moving.",  # the always-set warning names the action
     "INTERNAL_ERROR": "Stopped: internal error ({exception_type}). See run log {run_id}.",
@@ -61,7 +60,6 @@ class OutcomeFacts:
     message: str | None = None  # DONE / ABORTED / ASKED: the model's message
     detail: str = ""  # LLM_ERROR, STATE_UNAVAILABLE, ROBOT_SERVICE_LOST
     exception_type: str = "Exception"  # INTERNAL_ERROR
-    precondition: PreconditionFailure | None = None  # PRECONDITION_FAILED
 
 
 def _last_failure(lf: StepResult | None) -> str:
@@ -88,10 +86,6 @@ def _operator_args(outcome: TaskOutcomeCode, facts: OutcomeFacts) -> dict[str, A
         return {"n": facts.max_llm_calls}
     if outcome in ("LLM_ERROR", "STATE_UNAVAILABLE", "ROBOT_SERVICE_LOST"):
         return {"detail": facts.detail}
-    if outcome == "PRECONDITION_FAILED":
-        pf = facts.precondition
-        assert pf is not None  # the loop sets it with this outcome
-        return {"skill": pf.ref.skill, "required": " or ".join(pf.requires), "posture": pf.posture}
     if outcome == "INTERNAL_ERROR":
         return {"exception_type": facts.exception_type, "run_id": facts.run_id}
     return {}

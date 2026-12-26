@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from dispatcher import operator_messages, prompts
-from dispatcher.models import PreconditionFailure, RobotState, StepRef, StepResult, TaskOutcomeCode
+from dispatcher.models import StepRef, StepResult, TaskOutcomeCode
 from dispatcher.planning.plan import MAX_WATCH_CLASSES
 from dispatcher.transports import texts
 from tests.helpers import REPO_ROOT
@@ -31,11 +31,6 @@ FACTS = operator_messages.OutcomeFacts(
     ),
     detail="overloaded",
     exception_type="KeyError",
-    precondition=PreconditionFailure(
-        ref=StepRef(call_index=1, plan_step=2, skill="walk", params={}),
-        requires=["standing"],
-        state=RobotState(t=0.0, backend="stub", posture="sitting"),
-    ),
 )
 OUTCOME_FACTS = {
     code: replace(FACTS, message={"DONE": "Walked 1 m.", "ABORTED": "Which chair?", "ASKED": "Which chair?"}.get(code))
@@ -95,6 +90,7 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
     "PARAM_OUTSIDE_RANGE": {"where": "<where>", "lo": -3.0, "hi": 3.0},
     "PARAM_BELOW_MIN": {"where": "<where>", "lo": 0.1},
     "PARAM_ABOVE_MAX": {"where": "<where>", "hi": 3.0},
+    "PRECONDITION_UNMET": {"required": "standing", "posture": "sitting"},
     "MALFORMED_RESPONSE": {"rc": 1},
     "KILL_STEP_TIMEOUT": {"timeout_s": 30.0},
     "STEPS_LINE": {"run": 3, "failed": 1},

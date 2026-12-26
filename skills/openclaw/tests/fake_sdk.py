@@ -22,6 +22,7 @@ STATE_PERIOD_S = 0.01
 FRAME_SHAPE = (1080, 1920, 3)
 PERSON_BOX = [860.0, 400.0, 1060.0, 800.0]  # x1, y1, x2, y2 on the camera axis
 PERSON_CONF = 0.9
+REPLY_TIMEOUT = 3104  # the SDK's code for a call with no reply
 
 
 def _record(*call: Any) -> int:
@@ -88,8 +89,14 @@ class SportClient(_Client):
 
 
 class ObstaclesAvoidClient(_Client):
-    def SwitchGet(self) -> tuple[int, bool]:
+    def SwitchGet(self) -> tuple[int, bool | None]:
         _record("SwitchGet")
+        # FAKE_SDK_SIGTERM_IN=SwitchGet: SIGTERM in the first call, swallowed as in the real SDK's reply wait
+        if os.environ.pop("FAKE_SDK_SIGTERM_IN", None) == "SwitchGet":
+            try:
+                signal.raise_signal(signal.SIGTERM)
+            except:  # noqa: E722
+                return REPLY_TIMEOUT, None
         return 0, os.environ.get("FAKE_SDK_AVOIDANCE") != "stuck"
 
     def SwitchSet(self, on: bool) -> int:
@@ -132,6 +139,9 @@ class ChannelSubscriber:
                 _real_sleep(STATE_PERIOD_S)
 
         threading.Thread(target=publish, daemon=True).start()
+        # FAKE_SDK_SIGTERM_IN=state: SIGTERM during the state_before read, which opens the subscription
+        if os.environ.get("FAKE_SDK_SIGTERM_IN") == "state":
+            signal.raise_signal(signal.SIGTERM)
 
 
 class _Image:

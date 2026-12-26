@@ -1,6 +1,6 @@
 """Fixed texts of the CLI and Telegram transports (docs/running.md).
 
-The model never reads them, so they are outside the prompt surface; they stay identical across conditions.
+The model never reads them, so they are outside the prompt surface; they stay identical in every study run.
 Telegram texts are HTML (parse_mode HTML); the emoji is the colour code (docs/running.md).
 """
 
@@ -77,7 +77,6 @@ TELEGRAM_OUTCOMES: dict[str, str] = {
     "LLM_INVALID": "❌ <b>Stopped</b>: the model produced a malformed plan twice.",
     "LLM_ERROR": "❌ <b>Stopped</b>: the model could not be reached.",
     "STATE_UNAVAILABLE": "❌ <b>Stopped</b>: the robot state could not be read.",
-    "PRECONDITION_FAILED": "❌ <b>Stopped</b>: a step was not possible in the robot's current posture.",
     "ROBOT_SERVICE_LOST": "❌ <b>Stopped</b>: the robot control service was lost.",
     "STOP_FAILED": "❌ <b>Stopped</b>: the robot may still be moving.",
     "INTERNAL_ERROR": "❌ <b>Stopped</b>: internal error. See run log {run_id}.",
@@ -92,6 +91,7 @@ STEP_REASONS: dict[str, str] = {
     "malformed": "gave no valid answer",
     "rejected": "was in a malformed plan",
     "motion_budget_exceeded": "would exceed the motion budget",
+    "precondition_failed": "was not possible in the robot's current posture",
     "invalid_params": "got invalid parameters",
     "sdk_error": "failed: robot command error",
     "backend_not_configured": "failed: backend not configured",

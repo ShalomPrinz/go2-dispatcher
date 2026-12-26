@@ -13,6 +13,7 @@ from services.sdk.constants import CMD_PERIOD_S
 from services.sdk.move import MoveEnd
 from services.sdk.target import CappedMove, MoveTarget
 
+from . import stop
 from .dds import init_dds
 from .interface import ErrorCode, SkillOutcome, Velocity
 from .state import latest_pose
@@ -45,6 +46,7 @@ def move_toward(
     move_ret = 0
     try:
         refused = clients.require_avoidance(avoid)
+        stop.check()  # the SDK can swallow a SIGTERM during the guard
         if refused is not None:
             message = f"{refused}; the robot did not move"
             return SkillOutcome.error(ErrorCode.MOTION_REJECTED, message, observations=observations, timing=_timing(t))
@@ -88,6 +90,7 @@ def actions(calls: Sequence[str], settle_s: float) -> SkillOutcome:
     sport = clients.sport_client()
     ret = 0
     for call in calls:
+        stop.check()
         ret = getattr(sport, call)()
         if ret != 0:
             return SkillOutcome.error(

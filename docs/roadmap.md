@@ -8,7 +8,7 @@ Agreed direction with the advisor. The study's experiments run only after v2 is 
 
 ### Verification layer
 
-Implemented: every dispatched step gets fault detection, a step with outcome `ok` also gets goal verification and a verdict, a `failed` verdict abandons the rest of the plan and calls the model again, and a step whose precondition is not met is not dispatched ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#verification)). Conceptual basis: DoReMi ([references.md](references.md)). Still pending:
+Implemented: every dispatched step gets fault detection, a step with outcome `ok` also gets goal verification and a verdict, a `failed` verdict abandons the rest of the plan and calls the model again, and a step whose precondition is not met is not dispatched and replans the same way ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#verification)). Conceptual basis: DoReMi ([references.md](references.md)). Still pending:
 
 - **`walk` accuracy on the robot.** `walk` is closed loop on the robot's own position estimate (`rt/sportmodestate`, a single estimator with no independent cross-check) and declares a `position_delta` expectation ([skills.md](../skills/docs/skills.md), [service.md](../services/robot/docs/service.md)). On the robot (2026-11-26) 18 walks ended 0.01-0.04 m short of the target by the estimator itself ([robot.md](../services/robot/docs/robot.md#motion)); the stop margin and tolerance are *unverified* against the floor and the cap is not separately checked; a geofence on the same estimate is still to be decided. Keep this distinction: the robot's **own measurement-based estimator** is acceptable as a verification source; **dead reckoning from commanded velocity** is not. Owner: supervised robot walk runs (distance error against the 0.15 m tolerance), then skills-dev and robot-dev.
 - **Fault thresholds on the robot.** `FALLEN_TILT_RAD` and `FAULT_MODES` are assumed signatures (*unverified*); the first fall in a run log, or Unitree's documentation of `mode`, settles them ([robot.md](../services/robot/docs/robot.md#open-robot-side-questions), checklist item 9).
@@ -21,13 +21,12 @@ Kept on purpose; do not remove them as dead code.
 - Typed `expect` and `requires` keys in each skill's `skill.toml`, declared for every v1 skill and not rendered into the catalog; the dispatcher evaluates them for verdicts and preconditions ([contract.md](../contract/docs/contract.md#expectations-and-preconditions)).
 - A single posture rule, `derive_posture()` in `services/sdk/state.py`.
 - Stub robot faults (`fallen`, `stuck`, `rejected`) with the real sample's fields, which the fault-detection tests use ([service.md](../services/robot/docs/service.md#robot-faults)).
-- `skills.dir` is configurable, so other granularity tiers can be loaded.
+- `skills.dir` is configurable, so another skill set can be loaded ([running.md](running.md#switching-skill-sets)).
 
 ## Future ideas
 
 Not scheduled.
 
-- **Further granularity tiers** (medium, composite) as separate skill folders selected with `skills.dir`. This is the main study's manipulated variable, so it is needed before the participant study.
 - **Forward messages received during a run to the LLM.** Decide between letting the model update the plan in place (the dispatcher would need to support replacing a running plan) and limiting it to classifying the message as a stop or replying to the sender with text. In v1 only the stop word is recognised during a task; other messages get a busy reply.
 - **Previous-task context across processes.** A clarifying question asked by `go2 run` cannot be answered by a second `go2 run`: the previous-task context lives in the dispatcher process, so only the Telegram bot carries the original task and the question to the answer ([running.md](running.md#commands-and-replies), [loop-and-context.md](../dispatcher/docs/loop-and-context.md#user-message)). Resolve by persisting the last task summary under `log.dir` and loading it at start; add it when operators use `go2 run` for ambiguous tasks.
 - **Geofence**, if the odometry is accurate enough (see odometry above). At every session start the dispatcher records the start pose, and the fence is defined relative to it. Two limits:
@@ -45,11 +44,8 @@ Not scheduled.
 |---|---|---|
 | Participant protocol: number of participants, session procedure, consent and ethics approval, participant safety around the robot beyond the [supervised-operation rules](safety.md#supervised-operation-rules). | Not designed | Experiment design with the advisor |
 | Task set: which tasks participants give, and whether each can run on both systems (the OpenClaw-baseline assumption, [project.md](project.md#openclaw-as-a-system-level-baseline)). Wait steps ([candidate tasks](project.md#preparing-the-openclaw-2-comparison)) use `wait` on both systems; `wake_on` (wait until an object shows up) exists on this system only ([loop-and-context.md](../dispatcher/docs/loop-and-context.md#design-decisions)). | Not designed | Experiment design with the advisor |
-| How subjective trust and interaction quality are measured (questionnaire or other instrument). Dispatcher load is computed from the run log ([run-log.md](../dispatcher/docs/run-log.md#computing-the-study-metrics)). | Not designed | Experiment design with the advisor |
-| How are skill granularity and planning horizon crossed in the experiment? | — | Experiment design with the advisor |
-| Does the OpenClaw baseline run under one granularity condition or all of them? | — | Experiment design (task set) |
-| `max_llm_calls` per horizon condition. At horizon 1 long tasks may hit the cap, so `CALL_BUDGET_EXHAUSTED` rates partly reflect the cap. | One value for all conditions, logged per task | Experiment design |
-| Final wording of the system text, notices and operator messages. It must be identical across conditions, because directive text steers behaviour. | Current texts in `prompts.py` (system text, notices) and `operator_messages.py` (operator messages) ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)) | Freeze before experiments |
+| How subjective trust and interaction quality are measured (questionnaire or other instrument). This system's tokens, latency and replanning are computed from its run log ([run-log.md](../dispatcher/docs/run-log.md#computing-the-study-metrics)). | Not designed | Experiment design with the advisor |
+| Final wording of the system text, notices and operator messages. It must be identical in every study run, because directive text steers behaviour. | Current texts in `prompts.py` (system text, notices) and `operator_messages.py` (operator messages) ([loop-and-context.md](../dispatcher/docs/loop-and-context.md)) | Freeze before experiments |
 | Is the horizon-rejection rate acceptable, or should long plans be handled differently? | Rejected, never truncated; rate logged ([llm.md](../dispatcher/docs/llm.md)) | Inspect the rate of `plan_invalid` with `rejection_kind == "horizon"` from runs |
 | Jev (a "TypeSafe AI" decision model) as an alternative LLM layer? The planner only needs decision making plus quantified parameters (for example "walk 3"). | Under consideration, not decided | Advisor and student |
 | Is the shortfall of open-loop motion a constant lead time or a gain? `LEAD_S` still drives the open-loop fallback of both `walk` and `turn`. Its calibration is all at `turn` 90° and `walk` 1 m. A session 1 probe saw open-loop walks cover about 70% at 0.3 m/s and 74% at 0.4 m/s commanded; the `go2` walks and turns of 2026-11-26 do not test the fallback. | Fixed `LEAD_S` (walk 1.1 s, turn 0.2 s) when the position or yaw is stale or missing ([robot.md](../services/robot/docs/robot.md#motion)) | User, with supervised open-loop runs at other angles and distances (e.g. 45° and 180°, 0.3 m and 2 m); then robot-dev |
@@ -72,10 +68,9 @@ The gate for experiments with participants, collected from the sections above. E
 
 1. Resolve the [pending human work](#pending-human-work) below (live API check, robot checklist, Python pin, Telegram test, odometry source and accuracy).
 2. Implement the [v2 plan](#v2-plan).
-3. Build the medium and composite skill tiers ([future ideas](#future-ideas)).
-4. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
-5. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement, how granularity and horizon are crossed, OpenClaw conditions, `max_llm_calls` per horizon.
-6. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed within a condition ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
+3. Run phase one: characterise the system in simulation and from run logs ([project.md](project.md#study-design)); tune the starting values.
+4. Settle the experiment-design [open questions](#open-questions) with the advisor: protocol, task set, trust measurement.
+5. Freeze the system text, notices and operator messages; from then on the registry hash must stay fixed for the whole study ([skills.md](../skills/docs/skills.md#catalog-and-registry-hash)).
 
 ## Pending human work
 

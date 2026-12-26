@@ -49,6 +49,11 @@ _PLAN_END_LINES = {
     "ABORT": texts.PROGRESS_PLAN_ABORT,
     "ASK": texts.PROGRESS_PLAN_ASK,
 }
+# the progress line of a plan the pre-check rejected, by step outcome (docs/running.md)
+_PLAN_REJECTIONS = {
+    "rejected": texts.PROGRESS_PLAN_MALFORMED,
+    "motion_budget_exceeded": texts.PROGRESS_PLAN_OVER_BUDGET,
+}
 
 Edit = Callable[[str], Awaitable[Any]]  # sets a progress message's HTML text, e.g. ``Message.edit_text``
 NewMessage = Callable[[str], Awaitable[Edit]]  # sends a new progress message with this HTML text; returns its Edit
@@ -246,12 +251,13 @@ class TelegramProgress:
                     pending=texts.PROGRESS_STEP_RUNNING.format(call=call_html(ref.skill, ref.params, self._registry))
                 )
             case StepRecord(result=sr):
-                if sr.dispatch is None:  # rejected before running: the plan, not the step, failed
-                    over = sr.outcome == "motion_budget_exceeded"
-                    self._reject(texts.PROGRESS_PLAN_OVER_BUDGET if over else texts.PROGRESS_PLAN_MALFORMED)
+                if sr.outcome in _PLAN_REJECTIONS:  # the pre-check: the plan, not the step, failed
+                    self._reject(_PLAN_REJECTIONS[sr.outcome])
                     self._update()
                     return
-                line = step_line(sr, self._registry) + texts.PROGRESS_DURATION.format(seconds=_secs(sr.duration_ms))
+                line = step_line(sr, self._registry)
+                if sr.dispatch is not None:
+                    line += texts.PROGRESS_DURATION.format(seconds=_secs(sr.duration_ms))
                 self._update(add=[line])
             case StopRequested():
                 self._update(add=[texts.PROGRESS_STOP_REQUESTED.format(source=h(event.source))])
@@ -268,7 +274,7 @@ class TelegramProgress:
             case RobotLink():
                 self._robot_event(event.link, None)
             case _:
-                pass  # retries, preconditions and exceptions stay in the run log; the outcome text names the category
+                pass  # retries and exceptions stay in the run log; the outcome text names the category
 
     def _llm_request(self) -> None:
         with self._lock:

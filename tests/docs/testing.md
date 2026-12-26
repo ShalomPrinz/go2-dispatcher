@@ -176,7 +176,7 @@ The stub faults ([service.md](../../services/robot/docs/service.md#fault-injecti
 
 ## Golden files
 
-`dispatcher/tests/golden/` holds the exact catalog (`catalog.txt`), the exact user messages for each context case (`context_*.txt`) and every fixed text in `prompts.py` rendered with example arguments (`fixed_texts.txt`). Any change to the wording in `prompts.py`, the renderer, or a `SKILL.md` changes them. Run `uv run pytest --update-golden`, review the diff, and remember that changing the prompt surface changes the registry hash and makes runs incomparable across the change ([skills.md](../../skills/docs/skills.md#catalog-and-registry-hash)). The fixed texts must stay identical across experimental conditions ([loop-and-context.md](../../dispatcher/docs/loop-and-context.md)).
+`dispatcher/tests/golden/` holds the exact catalog (`catalog.txt`), the exact user messages for each context case (`context_*.txt`) and every fixed text in `prompts.py` rendered with example arguments (`fixed_texts.txt`). Any change to the wording in `prompts.py`, the renderer, or a `SKILL.md` changes them. Run `uv run pytest --update-golden`, review the diff, and remember that changing the prompt surface changes the registry hash and makes runs incomparable across the change ([skills.md](../../skills/docs/skills.md#catalog-and-registry-hash)). The fixed texts must stay identical in every study run ([loop-and-context.md](../../dispatcher/docs/loop-and-context.md)).
 
 ## Robot checks
 

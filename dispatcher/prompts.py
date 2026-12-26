@@ -2,7 +2,7 @@
 
 Operator outcome texts are in operator_messages.py, transport texts in transports/texts.py; console diagnostics,
 start-up errors, the tool schema and the step-line shapes stay in their modules.
-Wording is draft (docs/roadmap.md) and must stay identical across experimental conditions.
+Wording is draft (docs/roadmap.md) and must stay identical in every study run.
 """
 
 from __future__ import annotations
@@ -70,6 +70,7 @@ __all__ = [
     "PARAM_BELOW_MIN",
     "PARAM_ABOVE_MAX",
     "MOTION_BUDGET_MESSAGE",
+    "PRECONDITION_UNMET",
     "MALFORMED_RESPONSE",
     "KILL_STEP_TIMEOUT",
     "KILL_OPERATOR",
@@ -284,6 +285,7 @@ PARAM_ABOVE_MAX = "{where}, above the maximum {hi:g}"
 
 # Motion-budget message; planning/budget.py fills it, kind -> unit there
 MOTION_BUDGET_MESSAGE = "this step needs {need:g} {unit} of {kind} but only {left:g} {unit} remain for this task"
+PRECONDITION_UNMET = "this step needs the robot to be {required}, but its posture is {posture}"
 
 MALFORMED_RESPONSE = "skill process exited with code {rc} without a valid response"
 KILL_STEP_TIMEOUT = "killed after {timeout_s:g}s timeout"

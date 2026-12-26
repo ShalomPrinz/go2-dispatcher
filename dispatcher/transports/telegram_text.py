@@ -7,7 +7,8 @@ import html
 from typing import TYPE_CHECKING
 
 from .. import prompts
-from ..context import NOT_DISPATCHED_OUTCOMES, format_call, render_step
+from ..context import format_call, render_step
+from ..models import NOT_DISPATCHED_OUTCOMES
 from . import texts
 
 if TYPE_CHECKING:
