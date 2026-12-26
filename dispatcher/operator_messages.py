@@ -1,7 +1,7 @@
 """The operator's text for each task outcome (dispatcher/docs/loop-and-context.md).
 
 The model reads these too, in the next task's Previous task section, so they are fixed texts like prompts.py.
-Wording is draft (docs/roadmap.md) and must stay identical across experimental conditions.
+Wording is draft (docs/roadmap.md) and must stay identical in every study run.
 """
 
 from __future__ import annotations
