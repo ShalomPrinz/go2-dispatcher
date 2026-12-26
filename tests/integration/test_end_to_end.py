@@ -94,6 +94,26 @@ def test_turn_then_detect(tmp_path, registry):
     assert index[0]["model"] == cfg.llm.model and index[0]["thinking"] == cfg.llm.thinking
 
 
+def test_position_line_follows_the_robot_from_each_tasks_start(tmp_path, registry):
+    done = Plan(status="DONE", message="Done.")
+    d, planner, _ = build(
+        tmp_path, registry, [Plan(status="PLAN", steps=[WALK, TURN]), done, Plan(status="PLAN", steps=[WALK]), done]
+    )
+    try:
+        d.run_task("walk, then turn left", source="test")
+        d.run_task("walk", source="test")  # starts away from the world origin, facing left
+    finally:
+        d.shutdown(0)
+    start = "Position: 0 m forward, 0 m left of the task's start, facing 0° left"
+    lines = [next(x for x in c["user"].splitlines() if x.startswith("Position: ")) for c in planner.calls]
+    assert lines == [
+        start,
+        "Position: 1 m forward, 0 m left of the task's start, facing 92° left",  # the stub's 90° turn ends at 91.7°
+        start,
+        "Position: 1 m forward, 0 m left of the task's start, facing 0° left",
+    ]
+
+
 def test_a_differently_named_skill_set_runs_by_its_declarations(tmp_path):
     """No skill name is known to the dispatcher: vision starts for the skill that declares uses_vision."""
     alt = Registry.load(ALT_SKILLS_DIR)

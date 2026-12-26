@@ -3,6 +3,7 @@
 
 ## Robot
 Posture: standing
+Position: 1.2 m forward, 0.4 m left of the task's start, facing 90° left
 Obstacles (m): front 1.23, left 0.6, right 0
 
 ## Task

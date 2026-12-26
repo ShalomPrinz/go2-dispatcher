@@ -602,13 +602,15 @@ def test_robot_state(tmp_path, registry):
         [plan(sit), done(), plan(walk()), done()],
         [exec_result(skill="sit", posture="sitting", obstacle_m=near), timeout],
     )
+    no_pose = "Position: unavailable"  # the fake states carry no position
     r.run("sit down")
-    assert "Posture: standing\nObstacles (m): unavailable" in r.user(0)
+    assert f"Posture: standing\n{no_pose}\nObstacles (m): unavailable" in r.user(0)
     # the step's state_after
-    assert "Posture: sitting\nObstacles (m): front 0.4, left no reading, right no reading" in r.user(1)
+    assert f"Posture: sitting\n{no_pose}\nObstacles (m): front 0.4, left no reading, right no reading" in r.user(1)
     o = r.run("walk")
-    assert "Posture: standing\nObstacles (m): unavailable" in r.user(2)  # the fresh read, not the last state
-    assert "Posture: unknown\nObstacles (m): unavailable" in r.user(3)  # killed step without state_after
+    # the fresh read, not the last state
+    assert f"Posture: standing\n{no_pose}\nObstacles (m): unavailable" in r.user(2)
+    assert f"Posture: unknown\n{no_pose}\nObstacles (m): unavailable" in r.user(3)  # killed step without state_after
     assert o.final_posture == "unknown"
 
 
