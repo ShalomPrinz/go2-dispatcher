@@ -34,6 +34,7 @@ from dispatcher.tests.helpers import (
     make_runlog,
     replies,
 )
+from dispatcher.tests.helpers.fakes import state
 from dispatcher.transports import texts
 from dispatcher.transports.telegram_bot import on_text
 from dispatcher.transports.telegram_progress import TelegramProgress, robot_line
@@ -80,11 +81,11 @@ class Phone:
         return [m[-1] for m in self.messages]
 
 
-def make_dispatcher(cfg, registry, progress, items, results):
+def make_dispatcher(cfg, registry, progress, items, results, fresh=None):
     surface = build_prompt_surface(registry, cfg.loop.planning_horizon)
     planner = ScriptedPlanner(items, surface)
     runlog = make_runlog(cfg, planner)
-    return Dispatcher(cfg, registry, planner, FakeExecutor(results), runlog=runlog, observers=[progress])
+    return Dispatcher(cfg, registry, planner, FakeExecutor(results, fresh=fresh), runlog=runlog, observers=[progress])
 
 
 async def run(d, progress, phone, task="turn left"):
@@ -163,6 +164,16 @@ def test_each_model_call_gets_its_own_message(cfg, registry):
     text = "\n".join(final)
     assert "3104" not in text and "missing" not in text
     assert texts.PROGRESS_THINKING not in text  # every round's message ends with its own lines
+
+
+def test_step_not_run_for_its_precondition_is_a_failed_step_line(cfg, registry):
+    """Unlike a pre-check rejection the plan was well-formed, so the line names the step; it has no duration."""
+    progress = TelegramProgress(registry, interval_s=0.0)
+    items = [Plan(status="PLAN", steps=[WALK]), Plan(status="ABORT", message="Sitting.")]
+    d = make_dispatcher(cfg, registry, progress, items, [], fresh=state("sitting"))
+    asyncio.run(run(d, progress, Phone()))
+    line = progress.texts()[0].splitlines()[-1]
+    assert line == "❌ walk(direction=forward, distance_m=1) was not possible in the robot's current posture"
 
 
 def test_plan_without_results_has_no_trailing_blank_line(registry):

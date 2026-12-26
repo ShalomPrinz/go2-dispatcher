@@ -196,7 +196,7 @@ The codes are the members of `ErrorCode` in `contract/schema.py`, a `str` enum: 
 | `weights_missing` | detect_object | The YOLO weights file does not exist. |
 | `state_unavailable` | read_state | No state could be sampled. |
 
-Detector errors have the message `<ExceptionType>: <message>`; an error the service raised keeps the message the service built, in the same form. Outcomes the dispatcher adds on its own (`timeout`, `malformed`, `rejected`, `motion_budget_exceeded`, `interrupted`) are listed in [loop-and-context.md](../../dispatcher/docs/loop-and-context.md#step-outcomes).
+Detector errors have the message `<ExceptionType>: <message>`; an error the service raised keeps the message the service built, in the same form. Outcomes the dispatcher adds on its own (`timeout`, `malformed`, `rejected`, `motion_budget_exceeded`, `precondition_failed`, `interrupted`) are listed in [loop-and-context.md](../../dispatcher/docs/loop-and-context.md#step-outcomes).
 
 ## Policies
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import NoReturn
 
-from . import operator_messages
+from . import operator_messages, prompts
 from .config import Config
 from .context import ContextInput, Feedback, build_user_message, schema_retry_message
 from .execution import SkillExecutor
@@ -17,7 +17,6 @@ from .llm.client import LLMInterrupted, LLMResult, LLMUnavailable, PlannerClient
 from .models import (
     KILLED_OUTCOMES,
     Posture,
-    PreconditionFailure,
     RequestReason,
     ReturnReason,
     RobotServiceLostError,
@@ -48,7 +47,6 @@ from .runlog.events import (
     LlmRetry,
     PlanInvalid,
     PlanRecord,
-    PreconditionFailed,
     StepRecord,
     StepStart,
     StopMove,
@@ -64,6 +62,7 @@ from .stop_gate import StopGate
 __all__ = ["TaskRunner"]
 
 EXCEPTION_WHERE = "run_task"
+PRECONDITION_ERROR_CODE = "precondition_failed"
 
 
 def _numeric_usage(usage: dict) -> dict[str, float]:
@@ -79,7 +78,6 @@ class _Ending:
     detail: str = ""
     exception_type: str = "Exception"
     stop_move: StopMoveResult | None = None
-    precondition: PreconditionFailure | None = None  # PRECONDITION_FAILED
 
 
 class _TaskEnded(Exception):
@@ -321,7 +319,6 @@ class TaskRunner:
             message=ending.message,
             detail=ending.detail,
             exception_type=ending.exception_type,
-            precondition=ending.precondition,
         )
         text = operator_messages.operator_message(outcome, facts, stop_move_failed=self.stop_move_failed)
         duration_ms = (self.clock() - self.t_start) * 1000.0
@@ -434,7 +431,10 @@ class TaskRunner:
                 stop_on=list(step.stops().values()),
                 wake_on=step.wakes(),
             )
-            self._check_precondition(ref)
+            unmet = self._check_precondition(ref)
+            if unmet is not None:
+                self._record(unmet)
+                return Feedback.failure(plan.steps, unmet, self.failures, ran=i - 1)
             watch = plan.watch_set(i, watched)
             sr = self._run_step(ref, watch.targets)
             if sr.is_failure:  # a failing outcome or a failed verdict (dispatcher/docs/loop-and-context.md)
@@ -446,9 +446,9 @@ class TaskRunner:
             return Feedback.checkpoint(plan.steps, stop_at)
         return Feedback.plan_complete()
 
-    def _check_precondition(self, ref: StepRef) -> None:
-        """Read a fresh state and check the step's ``requires`` on it; raises ``_TaskEnded`` if the read fails
-        or the check does not hold (dispatcher/docs/loop-and-context.md)."""
+    def _check_precondition(self, ref: StepRef) -> StepResult | None:
+        """Read a fresh state and check the step's ``requires`` on it. Returns the step's failed result if the check
+        does not hold, or raises ``_TaskEnded`` if the read fails (dispatcher/docs/loop-and-context.md)."""
         try:
             self.state = self.executor.fresh_state(start=False)  # a step never starts the robot service
         except RobotServiceLostError:
@@ -458,10 +458,15 @@ class TaskRunner:
             self.state = None
             self._state_unavailable(str(e))
         requires = self.registry[ref.skill].requires
-        if requires is not None and self.state.posture not in requires.posture:
-            failure = PreconditionFailure(ref=ref, requires=list(requires.posture), state=self.state)
-            self._emit(PreconditionFailed(failure))
-            raise _TaskEnded(_Ending("PRECONDITION_FAILED", precondition=failure))
+        if requires is None or self.state.posture in requires.posture:
+            return None
+        required = " or ".join(requires.posture)
+        return StepResult(
+            ref=ref,
+            outcome="precondition_failed",
+            error_code=PRECONDITION_ERROR_CODE,
+            error_message=prompts.PRECONDITION_UNMET.format(required=required, posture=self.state.posture),
+        )
 
     def _run_step(self, ref: StepRef, targets: Sequence[str] = ()) -> StepResult:
         """Dispatch the step ``ref`` names, then watch ``targets`` if it ended ok. Returns its recorded result, or
