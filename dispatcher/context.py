@@ -11,6 +11,7 @@ from typing import Any, Literal
 from . import prompts
 from .llm.surface import PromptSurface
 from .models import (
+    NOT_DISPATCHED_OUTCOMES,
     GoalMiss,
     ObstacleDistances,
     ReturnReason,
@@ -26,7 +27,6 @@ from .planning.plan import MAX_WATCH_CLASSES, PlanStep
 from .planning.schema import plan_tool_schema
 from .registry import Registry, registry_hash
 
-NOT_DISPATCHED_OUTCOMES = frozenset({"rejected", "motion_budget_exceeded"})
 NUM_DECIMALS = 2  # budget and obstacle numbers: round(x, 2) then :g (dispatcher/docs/loop-and-context.md)
 
 RemainingTag = Literal["pending", "abandoned"]
@@ -187,7 +187,7 @@ class Feedback:
 
     @classmethod
     def failure(cls, steps: Sequence[PlanStep], failed: StepResult, failures: int, *, ran: int) -> Feedback:
-        """``ran``: plan steps that ran, the failed one included (0 for a pre-check rejection)."""
+        """``ran``: plan steps that ran, the failed one included if it was dispatched (0 for a pre-check rejection)."""
         return cls("failure", _numbered_after(steps, ran), "abandoned", failed=failed, failures=failures)
 
     @classmethod

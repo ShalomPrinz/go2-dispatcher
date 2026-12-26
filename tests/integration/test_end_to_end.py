@@ -243,23 +243,24 @@ def test_service_gone_before_a_step_ends_the_task_without_a_restart(tmp_path, re
         d.shutdown(0)
 
 
-def test_precondition_ends_the_task_before_dispatch(tmp_path, registry):
-    """walk and sit are verified, and a walk while sitting is never dispatched."""
-    sit, walk = (
-        PlanStep(skill="sit", params={}),
-        PlanStep(skill="walk", params={"direction": "forward", "distance_m": 0.3}),
-    )
-    d, _, _ = build(tmp_path, registry, [Plan(status="PLAN", steps=[walk, sit, walk])])
+def test_unmet_precondition_replans_and_the_robot_recovers(tmp_path, registry):
+    """A walk while sitting is never dispatched; the model is called again, stands the robot up and walks."""
+    sit, stand = PlanStep(skill="sit", params={}), PlanStep(skill="stand", params={})
+    walk = PlanStep(skill="walk", params={"direction": "forward", "distance_m": 0.3})
+    items = [Plan(status="PLAN", steps=[sit, walk]), Plan(status="PLAN", steps=[stand, walk]), Plan(status="DONE")]
+    d, _, _ = build(tmp_path, registry, items)
     try:
-        o = d.run_task("walk, sit, walk", source="test")
+        o = d.run_task("sit, then walk", source="test")
     finally:
         d.shutdown(0)
-    assert o.outcome == "PRECONDITION_FAILED", o.message
-    assert o.message == "Stopped: walk needs the robot to be standing, but its posture is sitting."
-    assert [(s.ref.skill, s.verification) for s in o.steps] == [("walk", "verified"), ("sit", "verified")]
-    [rec] = [r for r in read_jsonl(o.log_path) if r["type"] == "precondition_failed"]
-    assert (rec["ref"]["plan_step"], rec["requires"], rec["state"]["posture"]) == (3, ["standing"], "sitting")
-    assert o.failures == 0 and o.final_posture == "sitting"
+    assert o.outcome == "DONE", o.message
+    assert [(s.ref.skill, s.outcome, s.verification) for s in o.steps] == [
+        ("sit", "ok", "verified"),
+        ("walk", "precondition_failed", None),
+        ("stand", "ok", "verified"),
+        ("walk", "ok", "verified"),
+    ]
+    assert o.failures == 1 and o.final_posture == "standing"
 
 
 @pytest.mark.parametrize(

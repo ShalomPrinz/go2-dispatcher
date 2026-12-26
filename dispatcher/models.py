@@ -74,8 +74,18 @@ RequestReason = ReturnReason | Literal["schema_retry"]  # logged on llm_request 
 
 # --- StepResult (dispatcher/docs/run-log.md) --------------------------------------------------------
 
-StepOutcome = Literal["ok", "error", "timeout", "malformed", "rejected", "motion_budget_exceeded", "interrupted"]
-FAILURE_OUTCOMES = frozenset({"error", "timeout", "malformed", "rejected", "motion_budget_exceeded"})
+StepOutcome = Literal[
+    "ok",
+    "error",
+    "timeout",
+    "malformed",
+    "rejected",
+    "motion_budget_exceeded",
+    "precondition_failed",
+    "interrupted",
+]
+NOT_DISPATCHED_OUTCOMES = frozenset({"rejected", "motion_budget_exceeded", "precondition_failed"})
+FAILURE_OUTCOMES = frozenset({"error", "timeout", "malformed"}) | NOT_DISPATCHED_OUTCOMES
 
 
 class StopCause(str, Enum):
@@ -278,12 +288,12 @@ _STEP_RESULT_KEYS = (
 
 class StepResult(Model):
     ref: StepRef
-    dispatch: StepDispatch | None = None  # None if not dispatched (rejected)
+    dispatch: StepDispatch | None = None  # None if not dispatched (NOT_DISPATCHED_OUTCOMES)
     outcome: StepOutcome
     error_code: str | None = None
     error_message: str | None = None  # one line, <= 200 chars, safe for LLM context
     duration_ms: float = 0.0  # wall clock around the subprocess; 0 if not dispatched
-    process: ProcessRun | None = None  # None if no skill process ran (rejected, or never started)
+    process: ProcessRun | None = None  # None if no skill process ran (not dispatched, or never started)
     verification: Verdict | None = None  # None: not dispatched, or the outcome is not ok (loop-and-context.md)
     faults: list[Fault] = []  # faults detected in the step's response; on an ok step any forces "failed"
     goal_misses: list[GoalMiss] = []  # measured keys that failed the goal check; empty unless that set "failed"
@@ -324,7 +334,6 @@ TaskOutcomeCode = Literal[
     "LLM_INVALID",
     "LLM_ERROR",
     "STATE_UNAVAILABLE",
-    "PRECONDITION_FAILED",
     "ROBOT_SERVICE_LOST",
     "STOP_FAILED",
     "INTERNAL_ERROR",
@@ -362,16 +371,3 @@ class StartState(Model):
 
     age_ms: float | None  # age of the state message at the read; None when the read failed
     error: str | None = None  # why the read failed; the task then ends STATE_UNAVAILABLE
-
-
-class PreconditionFailure(Model):
-    """A step not dispatched because the robot's state did not meet its ``requires``
-    (dispatcher/docs/loop-and-context.md)."""
-
-    ref: StepRef
-    requires: list[Posture]  # the skill's allowed postures
-    state: RobotState  # the pre-step read the check used
-
-    @property
-    def posture(self) -> Posture:
-        return self.state.posture
