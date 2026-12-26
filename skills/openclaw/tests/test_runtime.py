@@ -95,6 +95,25 @@ def test_wait_is_a_plain_sleep_with_no_sdk_call(site: tuple[Path, Path], tmp_pat
 
 
 @pytest.mark.integration
+def test_sigterm_before_the_motion_never_moves(
+    site: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """During the state_before read, and swallowed by the SDK inside the avoidance guard."""
+    walk = {"direction": "forward", "distance_m": 0.3}
+    monkeypatch.setenv("FAKE_SDK_SIGTERM_IN", "state")
+    for skill, params in (("walk", walk), ("stand", {})):
+        response, calls = _run(site, tmp_path / "log", skill, params)
+        assert calls == [], skill
+        assert response["status"] == "error" and response["error"]["code"] == "exception", skill
+
+    monkeypatch.setenv("FAKE_SDK_SIGTERM_IN", "SwitchGet")
+    response, calls = _run(site, tmp_path / "log", "walk", walk)
+    assert "Move" not in [call[0] for call in calls]
+    assert calls[-1] == ["UseRemoteCommandFromApi", False]
+    assert response["status"] == "error" and response["error"]["code"] == "exception"
+
+
+@pytest.mark.integration
 def test_detect_object_reads_one_frame_in_the_process(site: tuple[Path, Path], tmp_path: Path) -> None:
     response, _ = _run(site, tmp_path / "log", "detect_object", {"target": "person"})
     assert response["status"] == "ok", response["error"]
