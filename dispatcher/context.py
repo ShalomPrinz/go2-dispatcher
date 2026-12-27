@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from . import prompts
 from .llm.surface import PromptSurface
@@ -28,6 +29,7 @@ from .planning.schema import plan_tool_schema
 from .registry import Registry, registry_hash
 
 NUM_DECIMALS = 2  # budget and obstacle numbers: round(x, 2) then :g (dispatcher/docs/loop-and-context.md)
+POSITION_DECIMALS = 1  # metres on the Position line (tunable) (dispatcher/docs/loop-and-context.md)
 
 RemainingTag = Literal["pending", "abandoned"]
 
@@ -224,6 +226,7 @@ class ContextInput:
 
     task: str  # verbatim (after the transport's .strip())
     state: RobotState | None  # last known robot state, None if unknown (dispatcher/docs/loop-and-context.md)
+    origin: RobotState | None  # state read at the task's start, which the position is relative to
     budget: MotionBudget
     failures: int
     max_failures: int
@@ -256,7 +259,45 @@ def _distance(d: float | None) -> str:
     return prompts.NO_READING if d is None else _num(d)
 
 
-def robot_block(state: RobotState | None) -> str:
+class TaskPose(NamedTuple):
+    """The robot's place and heading relative to the task's start, in the axes it faced then."""
+
+    forward_m: float
+    left_m: float
+    turned_left_deg: float  # within ±180
+
+
+def task_pose(origin: RobotState | None, state: RobotState | None) -> TaskPose | None:
+    """``state`` relative to ``origin``; None when either lacks a position or a heading."""
+    if origin is None or origin.position is None or origin.imu_rpy is None:
+        return None
+    if state is None or state.position is None or state.imu_rpy is None:
+        return None
+    dx, dy = state.position[0] - origin.position[0], state.position[1] - origin.position[1]
+    yaw = origin.imu_rpy[2]
+    return TaskPose(
+        forward_m=dx * math.cos(yaw) + dy * math.sin(yaw),
+        left_m=dy * math.cos(yaw) - dx * math.sin(yaw),
+        turned_left_deg=math.degrees(math.remainder(state.imu_rpy[2] - yaw, math.tau)),
+    )
+
+
+def position_line(pose: TaskPose | None) -> str:
+    if pose is None:
+        return prompts.POSITION_UNAVAILABLE
+    along, across = round(pose.forward_m, POSITION_DECIMALS), round(pose.left_m, POSITION_DECIMALS)
+    turned = round(pose.turned_left_deg)
+    return prompts.POSITION_TEMPLATE.format(
+        along=f"{abs(along):g}",
+        ahead=prompts.FORWARD if along >= 0 else prompts.BACKWARD,
+        across=f"{abs(across):g}",
+        side=prompts.LEFT if across >= 0 else prompts.RIGHT,
+        turned=abs(turned),
+        turn_side=prompts.LEFT if turned >= 0 else prompts.RIGHT,
+    )
+
+
+def robot_block(state: RobotState | None, origin: RobotState | None) -> str:
     posture = state.posture if state is not None else "unknown"
     obstacles: ObstacleDistances | None = state.obstacle_m if state is not None else None
     if obstacles is None:
@@ -267,7 +308,9 @@ def robot_block(state: RobotState | None) -> str:
             left=_distance(obstacles.left),
             right=_distance(obstacles.right),
         )
-    return prompts.POSTURE_TEMPLATE.format(posture=posture) + "\n" + obstacle_line
+    return "\n".join(
+        [prompts.POSTURE_TEMPLATE.format(posture=posture), position_line(task_pose(origin, state)), obstacle_line]
+    )
 
 
 def budget_block(inp: ContextInput) -> str:
@@ -338,7 +381,7 @@ def build_user_message(inp: ContextInput, registry: Registry) -> str:
     """
     sections = [
         _section(prompts.SECTION_PREVIOUS_TASK, previous_task_block(inp.previous, registry)),
-        _section(prompts.SECTION_ROBOT, robot_block(inp.state)),
+        _section(prompts.SECTION_ROBOT, robot_block(inp.state, inp.origin)),
         _section(prompts.SECTION_TASK, inp.task),
         _section(prompts.SECTION_BUDGET, budget_block(inp)),
         _section(prompts.SECTION_EXECUTED, executed_block(inp.steps, registry, inp.history_k)),

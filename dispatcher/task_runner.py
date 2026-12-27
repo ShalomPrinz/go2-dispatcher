@@ -138,6 +138,7 @@ class TaskRunner:
         self.stop_move_failed = False
         self.usage_totals: dict[str, float] = {}
         self.state: RobotState | None = None  # last known state (dispatcher/docs/loop-and-context.md)
+        self.origin: RobotState | None = None  # state at the task's start; the model's position is relative to it
 
     def run(self) -> TaskOutcome:
         """Run the task and return how it ended; any ``Exception`` ends it ``INTERNAL_ERROR``."""
@@ -169,7 +170,7 @@ class TaskRunner:
     def _read_start_state(self) -> StartState:
         """Read the state for the task's first plan through the robot service (dispatcher/docs/loop-and-context.md)."""
         try:
-            self.state = self.executor.fresh_state()
+            self.state = self.origin = self.executor.fresh_state()
         except StateReadError as e:
             return StartState(age_ms=None, error=str(e))
         return StartState(age_ms=self.state.age_ms)
@@ -225,6 +226,7 @@ class TaskRunner:
             ContextInput(
                 task=self.task,
                 state=self.state,
+                origin=self.origin,
                 budget=self.budget,
                 failures=self.failures,
                 max_failures=loop.max_failures,

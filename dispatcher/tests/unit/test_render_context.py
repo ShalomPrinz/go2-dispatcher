@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -15,10 +16,12 @@ from dispatcher.context import (
     Feedback,
     build_user_message,
     format_value,
+    position_line,
     render_remaining,
     render_step,
     robot_block,
     schema_retry_message,
+    task_pose,
 )
 from dispatcher.models import (
     GoalMiss,
@@ -90,15 +93,23 @@ def ok_step(index, skill, params, *, plan_step=None, call_index=1, observations=
     )
 
 
-STANDING = RobotState(
-    t=0.0, backend="stub", posture="standing", obstacle_m=ObstacleDistances(front=1.234, left=0.6, right=0.0)
-)
+def pose(x: float, y: float, yaw_deg: float, **kw: Any) -> RobotState:
+    return RobotState(
+        t=0.0, backend="stub", posture="standing", position=[x, y, 0.3], imu_rpy=[0.0, 0.0, math.radians(yaw_deg)], **kw
+    )
+
+
+ORIGIN = pose(1.0, 2.0, 90.0)
+STANDING = pose(0.6, 3.2, 180.0, obstacle_m=ObstacleDistances(front=1.234, left=0.6, right=0.0))
+POSITION = "Position: 1.2 m forward, 0.4 m left of the task's start, facing 90° left"
+UNAVAILABLE = "Position: unavailable"
 
 
 def make_input(budget: MotionBudget | None = None, **kw: Any) -> ContextInput:
     base = ContextInput(
         task=TASK,
         state=STANDING,
+        origin=ORIGIN,
         budget=budget or MotionBudget(10.0, 720.0),
         failures=0,
         max_failures=3,
@@ -373,7 +384,8 @@ def test_previous_task_and_posture(registry, update_golden):
     )
     assert text.startswith(
         "## Previous task\nTask: sit down\nOutcome: DONE\n"
-        "Message: I sat down.\nLast step: sit() -> ok\n\n## Robot\nPosture: sitting\nObstacles (m): unavailable\n"
+        "Message: I sat down.\nLast step: sit() -> ok\n\n## Robot\nPosture: sitting\n"
+        "Position: unavailable\nObstacles (m): unavailable\n"
     )
     check_golden("context_previous_task.txt", text, update_golden)
 
@@ -393,11 +405,36 @@ def test_schema_retry_appends_rejection(registry, update_golden):
 
 
 def test_robot_block_obstacles():
-    assert robot_block(STANDING) == "Posture: standing\nObstacles (m): front 1.23, left 0.6, right 0"
+    assert (
+        robot_block(STANDING, ORIGIN) == f"Posture: standing\n{POSITION}\nObstacles (m): front 1.23, left 0.6, right 0"
+    )
     no_left = RobotState(
         t=0.0, backend="stub", posture="standing", obstacle_m=ObstacleDistances(front=1.234, right=0.0)
     )
-    assert robot_block(no_left) == "Posture: standing\nObstacles (m): front 1.23, left no reading, right 0"
+    assert (
+        robot_block(no_left, ORIGIN)
+        == f"Posture: standing\n{UNAVAILABLE}\nObstacles (m): front 1.23, left no reading, right 0"
+    )
     no_obstacles = RobotState(t=0.0, backend="stub", posture="sitting")
-    assert robot_block(no_obstacles) == "Posture: sitting\nObstacles (m): unavailable"
-    assert robot_block(None) == "Posture: unknown\nObstacles (m): unavailable"
+    assert robot_block(no_obstacles, ORIGIN) == f"Posture: sitting\n{UNAVAILABLE}\nObstacles (m): unavailable"
+    assert robot_block(None, ORIGIN) == f"Posture: unknown\n{UNAVAILABLE}\nObstacles (m): unavailable"
+
+
+@pytest.mark.parametrize(
+    ("origin", "state", "line"),
+    [
+        (ORIGIN, ORIGIN, "0 m forward, 0 m left of the task's start, facing 0° left"),
+        (pose(0, 0, 0), pose(-1.04, -0.26, -45), "1 m backward, 0.3 m right of the task's start, facing 45° right"),
+        # the turn wraps past ±180°, and the displacement is in the start's axes, not the robot's or the world's
+        (pose(5, 5, 170), pose(3, 5, -170), "2 m forward, 0.3 m left of the task's start, facing 20° left"),
+        (pose(0, 0, -170), pose(-0.02, 0.01, 170), "0 m forward, 0 m left of the task's start, facing 20° right"),
+    ],
+)
+def test_position_is_relative_to_the_start_pose(origin, state, line):
+    assert position_line(task_pose(origin, state)) == f"Position: {line}"
+
+
+def test_position_is_unavailable_when_either_pose_is_incomplete():
+    for broken in (None, replace(ORIGIN, position=None), replace(ORIGIN, imu_rpy=None)):
+        assert position_line(task_pose(broken, STANDING)) == UNAVAILABLE
+        assert position_line(task_pose(ORIGIN, broken)) == UNAVAILABLE

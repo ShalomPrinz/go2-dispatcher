@@ -26,6 +26,10 @@ RUNTIME_SKIPPED = ("values.py",)  # the generator writes the catalog's values.py
 MARKER = ".openclaw-catalog"  # a folder holding it is a catalog the generator may replace
 LAUNCHER = "go2-skill"  # the command the How to run lines name, put on PATH by the install
 LAUNCHER_SKILLS = "SKILLS: tuple[str, ...] = ()"  # the placeholder line the generator fills in
+RESULT_POSE = (  # model-facing, under every How to run command (skills/openclaw/docs/openclaw.md)
+    "The result's `state_after` has `position` (x, y, z in metres) and `imu_rpy` "
+    "(the third value is the heading in radians, left is positive)."
+)
 DEFAULT_OUT = Path("build/openclaw")
 DEFAULT_CONFIG = Path("config.toml")
 
@@ -131,14 +135,14 @@ def _write_launcher(out: Path, python: str, names: list[str]) -> None:
 
 
 def skill_md(skill: SkillManifest) -> str:
-    """The clean SKILL.md: name and description, the source's body sections, then the parameters and one How to
-    run line."""
+    """The clean SKILL.md: name and description, the source's body sections, then the parameters and How to run: the
+    command line and what the result's pose fields mean."""
     sections = {s.heading: s.text for s in skill.sections}
     sections["Parameters"] = _params_text(skill.params)
     with_params = " with every parameter in the JSON object;" if skill.params else ";"
     sections["How to run"] = (
         f"`{LAUNCHER} {skill.name} '{_params_template(skill.params)}'`{with_params} "
-        "it prints one JSON line with the result."
+        f"it prints one JSON line with the result.\n{RESULT_POSE}"
     )
     body = "\n\n".join(f"## {heading}\n{text}" for heading, text in sections.items())
     return f"---\nname: {skill.name}\ndescription: {json.dumps(skill.description)}\n---\n\n{body}\n"

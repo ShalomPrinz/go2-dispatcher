@@ -32,6 +32,12 @@ __all__ = [
     "OMITTED_ENTRIES",
     "PREVIOUS_TASK_TEMPLATE",
     "POSTURE_TEMPLATE",
+    "POSITION_TEMPLATE",
+    "POSITION_UNAVAILABLE",
+    "FORWARD",
+    "BACKWARD",
+    "LEFT",
+    "RIGHT",
     "OBSTACLES_TEMPLATE",
     "OBSTACLES_UNAVAILABLE",
     "NO_READING",
@@ -106,7 +112,7 @@ You plan actions for a Unitree Go2 quadruped robot. An operator gives you a task
 
 How the loop works:
 - You return a plan: an ordered list of skill calls. The system runs the steps in order and then calls you again with the results.
-- Each call is independent. Everything you know is in the message: the previous task, the robot's posture and obstacle distances, the task, the remaining budget, the steps already executed, and any steps left over from your previous plan.
+- Each call is independent. Everything you know is in the message: the previous task, the robot's posture, position and obstacle distances, the task, the remaining budget, the steps already executed, and any steps left over from your previous plan.
 - A new plan replaces any previous plan. Steps listed under "Remaining plan" do not run unless you include them again.
 
 Rules:
@@ -120,6 +126,12 @@ Rules:
 - replan_after N: stop after step N and call you again before running the rest. Use it when later steps depend on what earlier steps find. Omit it to run the whole plan.
 {watch_rules}{wake_rule}{search_rule}- If a step fails, the rest of that plan is abandoned and you are called again with the failure.
 - The motion budget limits total travel and total rotation for this task. A plan that would exceed it is rejected before any step runs.
+
+Position:
+- The Robot section gives the robot's position and heading relative to where it stood and faced when this task started. Every task starts from zero.
+- forward, backward, left and right on that line are measured along the heading the robot had at the task's start, not its heading now. For example, "1.2 m forward, 0.4 m left of the task's start, facing 90° left" means the start is now 1.2 m to the robot's left and 0.4 m behind it.
+- It was measured just now, after every step under "Executed so far"; do not add those steps again. Within this plan, account for its own earlier moves, or set replan_after to get a new value.
+- It is the robot's own estimate and drifts as the robot moves. "unavailable" means the position is not known, not that the robot is at the start.
 
 Obstacle distances:
 - The Robot section gives the distance in metres to the nearest obstacle in front of, left of and right of the robot, measured when the robot state was last read. No distance is given for behind the robot; that does not mean the way behind is clear. "no reading" means the sensor reported nothing in that direction; "unavailable" means no distances are known.
@@ -186,6 +198,12 @@ OMITTED_ENTRIES = "({n} earlier entries omitted)"
 
 PREVIOUS_TASK_TEMPLATE = "Task: {task}\nOutcome: {outcome}\nMessage: {message}\nLast step: {last_step}"
 POSTURE_TEMPLATE = "Posture: {posture}"
+POSITION_TEMPLATE = "Position: {along} m {ahead}, {across} m {side} of the task's start, facing {turned}° {turn_side}"
+POSITION_UNAVAILABLE = "Position: unavailable"
+FORWARD = "forward"
+BACKWARD = "backward"
+LEFT = "left"
+RIGHT = "right"
 OBSTACLES_TEMPLATE = "Obstacles (m): front {front}, left {left}, right {right}"
 OBSTACLES_UNAVAILABLE = "Obstacles (m): unavailable"
 NO_READING = "no reading"

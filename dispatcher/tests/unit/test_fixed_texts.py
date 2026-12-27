@@ -55,6 +55,10 @@ TEXT_ARGS: dict[str, dict[str, object]] = {
     "OMITTED_ENTRIES": {"n": 3},
     "PREVIOUS_TASK_TEMPLATE": {"task": "sit", "outcome": "DONE", "message": "Sitting.", "last_step": "sit: ok"},
     "POSTURE_TEMPLATE": {"posture": "standing"},
+    "POSITION_TEMPLATE": {
+        **{"along": "1.2", "ahead": "forward", "across": "0.4", "side": "left"},
+        **{"turned": 90, "turn_side": "left"},
+    },
     "OBSTACLES_TEMPLATE": {"front": 1.2, "left": 0.6, "right": "no reading"},
     "BUDGET_TEMPLATE": {
         **{"travel_used": 0.5, "travel_max": 5.0, "rotation_used": 90, "rotation_max": 720},
