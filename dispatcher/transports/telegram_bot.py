@@ -60,6 +60,7 @@ _STOPPING_KEY = "stop_signal_received"
 MISSING_TOKEN = f"Missing {TOKEN_ENV}."
 NO_ALLOWED_USERS_WARNING = "Warning: telegram.allowed_user_ids is empty; the bot will answer nobody."
 UNAUTHORISED_WARNING = "Warning: ignoring Telegram message from unauthorised user {user_id}."
+IDLE_STOP_FAILED = "Warning: the StopMove for a stop with no task failed: {result}"
 
 Handler = Callable[[Update, ContextTypes.DEFAULT_TYPE], Coroutine[Any, Any, None]]
 
@@ -107,8 +108,17 @@ def _guarded(fn: Callable[[Any, Any, Any], Awaitable[None]]) -> Handler:
 
 
 async def _stop(message: Any, context: Any) -> None:
-    result = _dispatcher(context).request_stop(SOURCE)
-    await _reply(message, texts.STOPPING if result == "stopping" else texts.NOTHING_RUNNING)
+    dispatcher = _dispatcher(context)
+    if dispatcher.request_stop(SOURCE) == "stopping":
+        await _reply(message, texts.STOPPING)
+        return
+    result = await asyncio.to_thread(dispatcher.stop_robot)  # off the event loop: the fallback takes seconds
+    if result is None:  # an earlier stop is still being sent; its reply carries the result
+        await _reply(message, texts.STOPPING)
+        return
+    if not result.ok:  # no task, so no run log to hold it
+        print(IDLE_STOP_FAILED.format(result=result.model_dump_json(exclude_none=True)), file=sys.stderr, flush=True)
+    await _reply(message, texts.IDLE_STOP_SENT if result.ok else texts.TELEGRAM_STOP_MOVE_WARNING)
 
 
 @_guarded

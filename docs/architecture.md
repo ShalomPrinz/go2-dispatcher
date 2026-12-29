@@ -10,7 +10,7 @@ An operator sends a natural-language task over Telegram or the CLI. The LLM retu
 
 ```
  Operator ──► Transport (Telegram | CLI)
-                │  run_task(text) / request_stop() / shutdown()
+                │  run_task(text) / request_stop() / stop_robot() / shutdown()
                 ▼
            Dispatcher ─────────────────────► Run log (logs/<provider>/<backend>/*.jsonl, index.jsonl)
             │    ▲

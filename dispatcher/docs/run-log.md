@@ -116,7 +116,7 @@ All `StopMoveResult` fields, one run of the [stop path](../../docs/safety.md#the
 - `state_after`: the state after the stop, read through the service on the service path and the utility's `state_after` on the fallback; null if the read failed.
 - Fallback only: `exit_code`, `response` (its `timing`), `stderr_tail`. If the utility process could not even be started, `ok` is false, `exit_code` and `response` are null, and `stderr_tail` holds `"<ExceptionType>: <message>"`.
 
-It is the only record of a stop: written right after the `step_result` of a killed step or of a step during which the robot service was lost, and for every stop the dispatcher sends itself.
+It is the only record of a stop: written right after the `step_result` of a killed step or of a step during which the robot service was lost, and for every stop the dispatcher sends itself within a task. A [stop with no task](../../docs/safety.md#stop-with-no-task) has no run log and no record.
 
 ### `exception`
 

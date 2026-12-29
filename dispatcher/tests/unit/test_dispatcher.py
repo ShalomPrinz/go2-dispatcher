@@ -480,6 +480,52 @@ def test_request_stop_idle(tmp_path, registry):
     assert r.d.request_stop("test") == "idle"
 
 
+def test_stop_robot_sends_a_stop_move_after_a_failed_stop(tmp_path, registry):
+    failed = exec_result("timeout", stop_move=stop_move_result(StopCause.STEP_TIMEOUT, ok=False))
+    r = Rig(tmp_path, registry, [plan(walk())], [failed])
+    assert r.run().outcome == "STOP_FAILED"
+    assert r.d.request_stop("test") == "idle" and r.executor.stop_moves == []
+    result = r.d.stop_robot()
+    assert result is not None and result.ok
+    assert r.executor.stop_moves == ["operator"]
+
+
+def test_stop_robot_sends_one_stop_move_at_a_time(tmp_path, registry):
+    entered, release = threading.Event(), threading.Event()
+
+    class SlowStop(FakeExecutor):
+        def stop_move(self, reason):
+            entered.set()
+            release.wait(WAIT_S)
+            return super().stop_move(reason)
+
+    r = Rig(tmp_path, registry, [], executor=SlowStop())
+    first = threading.Thread(target=r.d.stop_robot)
+    first.start()
+    assert entered.wait(WAIT_S)
+    assert r.d.stop_robot() is None  # returns at once: the first is still sending
+    release.set()
+    first.join(WAIT_S)
+    assert r.executor.stop_moves == ["operator"]
+    assert r.d.stop_robot() is not None  # the next one sends again
+
+
+def test_a_stop_while_the_task_is_ending_reaches_the_robot(tmp_path, registry):
+    replies = []
+
+    class StopWhileEnding(FakeExecutor):
+        def stop_move(self, reason):
+            if not replies:  # the ending task's own StopMove; the operator presses stop during it
+                replies.append(r.d.request_stop("telegram"))
+                replies.append(r.d.stop_robot())
+            return super().stop_move(reason)
+
+    r = Rig(tmp_path, registry, [done()], on_call=lambda _: r.d.request_stop("telegram"), executor=StopWhileEnding())
+    assert r.run().outcome == "STOPPED"
+    assert replies[0] == "idle" and replies[1].ok
+    assert r.executor.stop_moves == ["operator", "operator"]
+
+
 def test_a_stop_ends_only_its_own_task(tmp_path, registry):
     r = Rig(tmp_path, registry, [done(), done()], on_call=lambda _: r.d.request_stop("test"))
     assert r.run().outcome == "STOPPED"
