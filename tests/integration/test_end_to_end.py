@@ -245,6 +245,24 @@ def test_failed_stop_with_the_service_alive_ends_the_task(tmp_path, registry, mo
         d.shutdown(0)
 
 
+def test_stop_with_no_task_stops_a_moving_robot(tmp_path, registry):
+    """Through the service, then through the fallback once the service is dead."""
+    d, _, cfg = build(tmp_path, registry, [])
+    state_file = cfg.stub.state_file
+    try:
+        _service(d).start()
+        for path in ("service", "fallback"):
+            if path == "fallback":
+                _kill_service(d)
+            stub_state.write_command((0.6, 0.0, 0.0), state_file)  # as after a failed stop
+            assert d.request_stop("test") == "idle"
+            result = d.stop_robot()
+            assert result is not None and (result.ok, result.stop_path) == (True, path), result
+            assert stub_state.read_state(state_file).command is None
+    finally:
+        d.shutdown(0)
+
+
 def test_service_gone_before_a_step_ends_the_task_without_a_restart(tmp_path, registry):
     """The pre-step read finds the service dead and does not start it; the step never runs."""
     items = [Plan(status="PLAN", steps=[TURN])]

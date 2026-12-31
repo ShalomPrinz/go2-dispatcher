@@ -8,6 +8,7 @@ import signal
 import threading
 import time
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -28,6 +29,7 @@ from dispatcher.tests.helpers import (
     make_config,
     make_runlog,
     replies,
+    stop_move_result,
 )
 from dispatcher.transports import telegram_bot, texts
 from dispatcher.transports.telegram_bot import (
@@ -55,10 +57,11 @@ def cfg(tmp_path):
     return make_config(tmp_path, telegram={"allowed_user_ids": [USER]})
 
 
-def mock_dispatcher(*, busy=False, stop="idle"):
+def mock_dispatcher(*, busy=False, stop="idle", robot_stop=None):
     d = MagicMock(spec=Dispatcher)
     d.is_busy.return_value = busy
     d.request_stop.return_value = stop
+    d.stop_robot.return_value = robot_stop
     return d
 
 
@@ -95,12 +98,52 @@ def test_start_replies_help(cfg):
 
 
 @pytest.mark.parametrize("handler,text", [(on_text, "stop"), (on_text, "  Stop "), (on_stop, "/stop")])
-def test_stop_while_idle(cfg, handler, text):
-    d = mock_dispatcher(stop="idle")
+def test_stop_while_idle_sends_a_stop_move(cfg, handler, text):
+    d = mock_dispatcher(stop="idle", robot_stop=stop_move_result())
     u = fake_update(text, USER)
     call(handler, u, fake_context(dispatcher=d, cfg=cfg))
     d.request_stop.assert_called_once_with("telegram")
-    assert replies(u) == [texts.NOTHING_RUNNING]
+    d.stop_robot.assert_called_once_with()
+    assert replies(u) == [texts.IDLE_STOP_SENT]
+
+
+def test_failed_stop_while_idle_warns_the_operator(cfg, capsys):
+    d = mock_dispatcher(robot_stop=stop_move_result(ok=False))
+    u = fake_update("stop", USER)
+    call(on_text, u, fake_context(dispatcher=d, cfg=cfg))
+    assert replies(u) == [texts.TELEGRAM_STOP_MOVE_WARNING]
+    assert '"stop_path":"fallback"' in capsys.readouterr().err  # no run log holds it
+
+
+def test_idle_stop_does_not_block_the_bot(cfg):
+    """While one StopMove is being sent, a second stop is answered at once, before the first one's result."""
+    entered, release, order = threading.Event(), threading.Event(), []
+    d = mock_dispatcher()
+
+    def stop_robot():
+        if entered.is_set():
+            return None  # as Dispatcher.stop_robot while another call sends
+        entered.set()
+        assert release.wait(5)
+        return stop_move_result()
+
+    d.stop_robot.side_effect = stop_robot
+    context: Any = fake_context(dispatcher=d, cfg=cfg)
+
+    async def press(name):
+        u: Any = fake_update("stop", USER)
+        await on_text(u, context)
+        order.append((name, *replies(u)))
+
+    async def main():
+        first = asyncio.create_task(press("first"))
+        assert await asyncio.to_thread(entered.wait, 5)
+        await press("second")
+        release.set()
+        await first
+
+    asyncio.run(main())
+    assert order == [("second", texts.STOPPING), ("first", texts.IDLE_STOP_SENT)]
 
 
 @pytest.mark.parametrize("handler,text", [(on_text, "stop"), (on_stop, "/stop")])
@@ -110,6 +153,7 @@ def test_stop_while_busy(cfg, handler, text):
     call(handler, u, fake_context(dispatcher=d, cfg=cfg))
     d.request_stop.assert_called_once_with("telegram")
     d.run_task.assert_not_called()
+    d.stop_robot.assert_not_called()  # the task sends its own
     assert replies(u) == [texts.STOPPING]
 
 

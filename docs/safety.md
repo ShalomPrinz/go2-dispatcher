@@ -20,7 +20,8 @@ All stops use one path: **kill the running skill process group and send `stop` t
 
 | Trigger | How |
 |---|---|
-| Operator stop | Telegram: the stop word or `/stop`. CLI: the first Ctrl+C. `request_stop()` sets the stop event and kills the current skill; it returns at once and is safe from any thread. While idle the bot replies `Nothing is running.` |
+| Operator stop | Telegram: the stop word or `/stop`. CLI: the first Ctrl+C. `request_stop()` sets the stop event and kills the current skill; it returns at once and is safe from any thread. |
+| Operator stop with no task | Telegram only. When `request_stop()` finds no task to stop, the bot calls `Dispatcher.stop_robot()`, which sends `StopMove` and returns its result ([below](#stop-with-no-task)). |
 | Step timeout | The executor kills a step that runs longer than `POLICY.timeout_s(params)` ([contract.md](../contract/docs/contract.md#policies)). Outcome `timeout`, a failure; the task continues with a replan if the stop is confirmed, and otherwise ends `STOP_FAILED` ([StopMove failure](#stopmove-failure)). |
 | Task time limit | `loop.task_time_limit_s` (300 s, *tunable*) from task start. Checked before every LLM call and step, during LLM retry backoff, and by the executor while a step runs. Outcome `TIME_LIMIT_EXCEEDED`. |
 | Shutdown | A second Ctrl+C, SIGTERM, Telegram bot shutdown, or `atexit`: `Dispatcher.shutdown()`. In `go2 bot`, SIGINT/SIGTERM first calls `request_stop("shutdown")`, so a running task is stopped at once (outcome `STOPPED`) before the Telegram library shuts down; `shutdown()` remains the backstop and, if the task is still running after its wait, kills it and sends `StopMove` itself. |
@@ -44,6 +45,17 @@ Details:
 - The [vision service](running.md#vision-service) is not part of the stop path: it only reads the camera and never commands motion, so a stop, a step timeout or the time limit kills only the `detect_object` skill process group, as for any skill. A stop that arrives while the executor waits for the service to become ready ends the wait at once; the step is then killed and `StopMove` sent as usual. A stop during a [watch](../dispatcher/docs/loop-and-context.md#watch) after a `turn` or `walk` also ends the ready wait at once and skips the request; a stop that arrives during the request waits for its reply, at most 5 s, while the robot is not moving, and the task then ends with `StopMove` before the next step. The service is stopped only when the dispatcher shuts down.
 - An LLM request already in flight is not cancelled; the stop takes effect when it returns ([llm.md](../dispatcher/docs/llm.md#infrastructure-retries)).
 
+### Stop with no task
+
+While no task runs, or while a task is ending, a `stop` has nothing to kill, so the bot sends `StopMove` through the normal stop path (service, then fallback) and replies with the result: sent, or the [StopMove warning](#stopmove-failure) ([replies](running.md#commands-and-replies)). It calls `Dispatcher.stop_robot()` outside its event loop, because the fallback can take seconds.
+
+- One such stop is sent at a time. A `stop` that arrives meanwhile adds none; the reply of the one being sent carries the result. The next `stop` after it sends again.
+- A task that starts meanwhile is not blocked. An extra `StopMove` never starts a motion, and if the stop finds the service lost and kills it, the new task ends as after any [service loss](#robot-service-lost).
+- While a task is ending, this stop and the task's own share the control connection. If the service hangs then, the task's fallback can start up to 500 ms later.
+- A `stop` that arrives while a running step's own stop is already being sent (after a step timeout, for example) belongs to that task: the bot sends none itself. If that stop succeeds and the task would go on, the task sends its own `StopMove` and ends `STOPPED`. If it fails, the task ends with the warning, and the next `stop` sends one.
+- A stop with no task is in no run log. The bot prints the full result of a failed one to stderr.
+- Signals and shutdown do not use it: closing the control connection already makes the service send `StopMove` ([below](#if-the-dispatcher-dies)).
+
 ### Robot service lost
 
 A service that crashes (EOF on the control connection) or hangs (no `pong` or `stop_sent` within 500 ms) mid-task is handled in this order:
@@ -58,7 +70,7 @@ Residual risk: between the crash and the fallback `StopMove` (detection up to ab
 
 ### StopMove failure
 
-If the service stop fails and the fallback `stop_move` process cannot be started, times out, exits without a valid response, or reports a non-zero SDK code, `stop_move_failed` is set on the task and the operator message ends with the warning above. The `stop_move` record holds the details ([run-log.md](../dispatcher/docs/run-log.md#stop_move)). There is no automatic retry; a person must stop the robot.
+If the service stop fails and the fallback `stop_move` process cannot be started, times out, exits without a valid response, or reports a non-zero SDK code, `stop_move_failed` is set on the task and the operator message ends with the warning above. The `stop_move` record holds the details ([run-log.md](../dispatcher/docs/run-log.md#stop_move)). There is no automatic retry; a person must stop the robot. Sending `stop` again tries once more ([above](#stop-with-no-task)).
 
 A failed stop ends the task with no further LLM call within that task. A step whose stop failed while the service stays alive ends the task `STOP_FAILED`: a killed step, such as a step timeout, or a step after which the service reported a failed `StopMove` of its own and the fallback failed too. A step that a stop, the time limit or shutdown interrupted keeps its outcome, and a lost service keeps `ROBOT_SERVICE_LOST`; both carry the warning.
 
@@ -135,6 +147,7 @@ The supervised-operation rules above apply unchanged. OpenClaw has no stop word 
 - **The service stop and the motion share one sport client.** Replies are matched per request id and `Move` never waits for one, so a stop is never queued behind motion. Rejected: a separate stop client in the service (more DDS state, no gain).
 - **A lost service is stopped first, then ends the task; the next task's state read restarts it.** The model cannot fix an infrastructure fault, and the robot must not keep moving on a service that may crash again. Rejected: replanning after a confirmed stop and a fresh read (a wasted call, hides crashes during development, and adds infrastructure noise to the replan metrics in the study data); restarting right after the loss (saves about 1 s on the next prompt, adds code and a failure mode between tasks).
 - **The stop word bypasses busy-reject**, because a stop must reach a running task. Accepted variants: any case, surrounding spaces trimmed, and Telegram `/stop`.
+- **A `stop` with no task to stop still sends `StopMove`, and the operator is told the result** (user decision). "No task runs" does not mean that the robot stands still: after a failed stop it may still move, and a second `stop` is the operator's first reaction. `StopMove` is harmless on a stationary robot. Rejected: the earlier reply `Nothing is running.` with nothing sent; sending only after a failed stop, which needs a flag that can be wrong. `stop_robot()` is separate from `request_stop()`, because `request_stop()` must return at once (a signal handler calls it) and this one waits for the robot's answer. Rejected: queueing every `stop` pressed meanwhile, which would delay the fallback and hold up the bot's shutdown by up to 12 s each.
 - **Busy-reject: no queue, no interrupt by new tasks.** It keeps one task, one plan and one log at a time; the system assumes a single operator. Forwarding mid-run messages to the model is a future idea ([roadmap.md](roadmap.md#future-ideas)).
 - **A per-task cumulative motion budget, separate for travel and rotation.** Per-step bounds alone would let ten 3 m walks through. It charges commanded motion for both skills. Walk's position and turn's yaw are measured ([robot.md](../services/robot/docs/robot.md#motion)), but the budget cost stays the commanded distance and angle. Estimating position from commanded velocity (dead reckoning) was rejected, because it restates the walk skill's own open-loop assumption. A geofence on the robot's position estimate is not decided yet ([roadmap.md](roadmap.md#verification-layer)).
 - **Charge the budget at dispatch, however the step ends**, because commanded motion may have happened even if the step errors or is killed.

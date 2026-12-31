@@ -113,7 +113,8 @@ Messages from users who are not in `allowed_user_ids` get no reply (a warning li
 |---|---|
 | `/start` | `I control the Go2 robot. Send a task in plain words. Send "stop" to stop the current task. Backend: {backend}.` |
 | `stop` (any case, spaces around it), or `/stop`, while a task runs | `🛑 Stopping.` The task's own reply follows with outcome `STOPPED`. |
-| `stop` or `/stop` while idle | `ℹ️ Nothing is running.` |
+| `stop` or `/stop` while no task runs, or while one is ending | `🛑 No task to stop. A stop command was sent to the robot.`, or, if it failed, `⚠️ The stop command to the robot failed. Stop the robot manually.` The reply comes once the robot has answered ([safety.md](safety.md#stop-with-no-task)). |
+| another `stop` before that reply | `🛑 Stopping.` The first one's reply carries the result. |
 | an empty message | `Send a task, for example: walk forward one metre.` |
 | a task while another task runs | `⏳ Busy: a task is running. Send "stop" to stop it.` |
 | a task | `🔵 Working on it.`, which then becomes the first progress message ([below](#progress-message)), then the outcome text ([below](#outcome-text)) as a new message |
@@ -131,13 +132,13 @@ The Bot API cannot colour text, so a coloured emoji at the start of a line is th
 | Emoji | Meaning | Used for |
 |---|---|---|
 | 🔵 | working | `Working on it.`, `Thinking...` |
-| ℹ️ | information | plan title, `Nothing is running.` |
+| ℹ️ | information | plan title |
 | ▶️ | running | the running step |
 | ✅ | success | a step that ended `ok`, the `DONE` plan and outcome |
 | ❌ | failure or error | a failed step, a rejected plan, a failed StopMove, every outcome that is not `DONE`, `ABORTED`, `ASKED` or `STOPPED`, the internal error reply |
 | ⚠️ | attention | the `ABORT` plan and `ABORTED` outcome, the StopMove failure warning |
 | ❓ | question | the `ASK` plan and `ASKED` outcome |
-| 🛑 | stop | stop requested, StopMove sent, `Stopping.`, the `STOPPED` outcome |
+| 🛑 | stop | stop requested, StopMove sent, `Stopping.`, `No task to stop.`, the `STOPPED` outcome |
 | ⏳ | wait | `Busy` |
 | 🟢 / 🔴 | link up / link down | the [robot line](#robot-line) |
 

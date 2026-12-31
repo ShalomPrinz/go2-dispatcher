@@ -214,8 +214,8 @@ the robot rejected the command
 === STOPPING ===
 🛑 Stopping.
 
-=== NOTHING_RUNNING ===
-ℹ️ Nothing is running.
+=== IDLE_STOP_SENT ===
+🛑 No task to stop. A stop command was sent to the robot.
 
 === WORKING ===
 🔵 Working on it.

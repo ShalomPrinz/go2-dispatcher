@@ -10,7 +10,7 @@ from typing import Literal
 from .config import Config
 from .execution import SkillExecutor
 from .llm.client import PlannerClient
-from .models import BusyError, StopCause, TaskOutcome, TaskSummary
+from .models import BusyError, StopCause, StopMoveResult, TaskOutcome, TaskSummary
 from .registry import Registry
 from .runlog.events import StopMove
 from .runlog.sinks import Observer, publish
@@ -44,6 +44,7 @@ class Dispatcher:
 
         self._task_lock = threading.Lock()
         self._gate: StopGate | None = None  # the running task's; None while idle
+        self._robot_stop_lock = threading.Lock()  # held while stop_robot sends
 
     def is_busy(self) -> bool:
         return self._task_lock.locked()
@@ -88,6 +89,16 @@ class Dispatcher:
         if written:  # the observers run after the kill and outside the gate's lock (dispatcher/docs/run-log.md)
             publish(record, None, self._observers)
         return "stopping"
+
+    def stop_robot(self) -> StopMoveResult | None:
+        """StopMove for an operator stop that ``request_stop`` found no task for (docs/safety.md#stop-with-no-task).
+        Blocks for the whole stop path, never raises; ``None`` if another call is already sending one."""
+        if not self._robot_stop_lock.acquire(blocking=False):
+            return None
+        try:
+            return self.executor.stop_move(StopCause.OPERATOR)
+        finally:
+            self._robot_stop_lock.release()
 
     def shutdown(self, wait_s: float) -> None:
         """End a running task, then close the executor (the vision and robot services); safe to call twice."""

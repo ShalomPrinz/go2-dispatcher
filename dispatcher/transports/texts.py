@@ -9,7 +9,7 @@ from __future__ import annotations
 __all__ = [
     "BUSY",
     "STOPPING",
-    "NOTHING_RUNNING",
+    "IDLE_STOP_SENT",
     "WORKING",
     "EMPTY_TASK",
     "HELP",
@@ -49,7 +49,7 @@ __all__ = [
 
 BUSY = '⏳ Busy: a task is running. Send "stop" to stop it.'
 STOPPING = "🛑 Stopping."
-NOTHING_RUNNING = "ℹ️ Nothing is running."
+IDLE_STOP_SENT = "🛑 No task to stop. A stop command was sent to the robot."
 WORKING = "🔵 Working on it."
 EMPTY_TASK = "Send a task, for example: walk forward one metre."
 HELP = 'I control the Go2 robot. Send a task in plain words. Send "stop" to stop the current task. Backend: {backend}.'

@@ -48,7 +48,7 @@ NOTICE_ARGS = {
 # Texts already rendered through a function or a labelled part above.
 RENDERED_ABOVE = {
     *("OPERATOR_MESSAGES", "STOP_MOVE_WARNING", "MOTION_BUDGET_MESSAGE", "REJECTION_HEADER", "REJECTION_FOOTER"),
-    *("BUSY", "STOPPING", "NOTHING_RUNNING", "WORKING", "EMPTY_TASK", "HELP", "SYSTEM_TEMPLATE", "SKILLS_HEADER"),
+    *("BUSY", "STOPPING", "IDLE_STOP_SENT", "WORKING", "EMPTY_TASK", "HELP", "SYSTEM_TEMPLATE", "SKILLS_HEADER"),
     *("WATCH_RULES", "WAKE_RULE", "SEARCH_RULE"),
 }
 TEXT_ARGS: dict[str, dict[str, object]] = {
@@ -146,7 +146,7 @@ def render_fixed_texts() -> str:
         parts.append((f"STEP_REASONS {key}", reason))
     for fault, fault_text in prompts.FAULT_TEXTS.items():
         parts.append((f"FAULT_TEXTS {fault}", fault_text))
-    for name in ("BUSY", "STOPPING", "NOTHING_RUNNING", "WORKING", "EMPTY_TASK"):
+    for name in ("BUSY", "STOPPING", "IDLE_STOP_SENT", "WORKING", "EMPTY_TASK"):
         parts.append((name, getattr(texts, name)))
     parts.append(('help_text("stub")', texts.help_text("stub")))
     blocks = prompts.system_blocks(5, MAX_WATCH_CLASSES, "<catalog>", watched=["turn", "walk"], wakeable=["wait"])
